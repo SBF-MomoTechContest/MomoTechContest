@@ -1,0 +1,11 @@
+# FinPath backend skeleton
+
+Install: `py -m pip install -e ".[test]"` from `backend/`. Run: `py -m uvicorn finpath.api:app --reload`. Open `/docs` for the demo API.
+
+This is an intentionally limited first slice: in-memory, unauthenticated demo routes under `/v1/demo`, a strict ML input/output contract, and a dashboard agent planning boundary. The model agent should implement `ModelClient.analyze(ModelRequest) -> ModelResponse` in `finpath/ml.py` and assign the adapter to `api.model_client` at startup. Without it, report endpoints return HTTP 503. The dashboard confirm endpoint returns a validated plan and a suppressed preview until a restricted aggregate adapter exists. Do not expose demo routes or use real financial data in deployment.
+
+Set `FINPATH_LLM_API_KEY` and `FINPATH_LLM_MODEL` to use the optional JSON planning agent. Without both, the local rule planner supplies a repeatable demo. Agent output passes the semantic validator; the agent never executes queries.
+
+User report response uses `frame_version`, `kind`, `label`, ordered `sections`, `coverage`, and `lineage`. Each section has a stable `id`, `heading`, machine `facts`, and short `narrative`. FE renders numbers from `facts` and hides absent sections; no free-form LLM text is rendered. Set `FINPATH_COPY_API_KEY` and `FINPATH_COPY_MODEL` to let the copy agent choose from approved variants by section and tone. The copy prompt contains only controlled enum tags. The API never sends raw notification, merchant or goal name to this agent. If the agent fails or returns anything other than variant 0/1, approved default copy is used.
+
+FE mapping: history F3 uses `GET /v1/demo/users/{user_id}/transactions`; plan F2 uses `PUT/GET /v1/demo/users/{user_id}/goal`; actual report F4 uses `GET /v1/demo/users/{user_id}/transactions/{transaction_id}/report`; what-if F5 uses `POST /v1/demo/users/{user_id}/scenarios/evaluate`. Report and scenario accept optional `tone=neutral|warm|concise`. Dashboard A2 uses `POST /v1/demo/admin/dashboard/drafts` then `POST /v1/demo/admin/dashboard/confirm`. All routes are demo only, with no auth or durable storage yet. FE's multi-event what-if and absolute balance cards are not supported by these contracts.

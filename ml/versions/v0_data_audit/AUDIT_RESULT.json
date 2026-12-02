@@ -1,0 +1,28 @@
+{
+  "audit_date": "2026-12-02",
+  "rows": 3159157,
+  "users": 48723,
+  "date_min": "2023-01-04",
+  "date_max": "2023-12-29",
+  "missing_customer_id": 0,
+  "missing_date": 0,
+  "missing_amount": 0,
+  "missing_type": 0,
+  "non_positive_amount": 0,
+  "duplicate_like_rows": 102,
+  "unknown_type_rows": 0,
+  "direction_coverage": 0.546093,
+  "eligible_users_100_300_span300": 2792,
+  "eligible_users_150_300_span300": 1343,
+  "suspicious_users_over_1000": 308,
+  "type_counts": {
+    "Deposit": 298069,
+    "Payment": 970548,
+    "Transfer": 1433963,
+    "Withdrawal": 456577
+  },
+  "gate": {
+    "v1_anomaly": "pass",
+    "v2_full_net_cashflow": "blocked_by_transfer_direction"
+  }
+}
