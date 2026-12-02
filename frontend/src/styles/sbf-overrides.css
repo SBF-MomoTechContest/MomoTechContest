@@ -1,0 +1,66 @@
+/* Điều chỉnh để wireframe (bản vẽ cố định 1440px) chạy như một trang web thật.
+   Các file sbf-user.css / sbf-admin.css được SINH TỰ ĐỘNG từ wireframe, đừng sửa tay; sửa ở đây. */
+
+html {
+  scroll-behavior: smooth; /* liên kết #story, #how... trên landing cuộn mượt */
+}
+
+.sbf-user,
+.sbf-admin,
+.sbf-landing {
+  min-height: 100vh;
+}
+
+/* Landing + đăng nhập: bản vẽ cố định 1440px -> chạy theo chiều rộng trình duyệt */
+.sbf-landing .frame {
+  width: 100%;
+  border: 0;
+  box-shadow: none;
+}
+.sbf-landing button.btn {
+  cursor: pointer;
+}
+.sbf-landing .in input::placeholder {
+  color: var(--mut);
+}
+
+.sbf-user .frame,
+.sbf-admin .frame {
+  width: 100%;
+  min-height: 100vh;
+  border: 0;
+  box-shadow: none;
+}
+
+/* Hộp thoại đè lên trang gốc: bỏ nền mờ giả của wireframe, lớp phủ cố định theo màn hình */
+.sbf-user.modal-over .fade,
+.sbf-admin.modal-over .fade {
+  display: none;
+}
+.sbf-user .ov,
+.sbf-admin .ov {
+  position: fixed;
+  inset: 72px 0 0 0;
+  z-index: 50;
+}
+/* Trang có 2 hộp thoại: chỉ hiện hộp thoại được chọn bằng ?m=1 hoặc ?m=2 */
+.m-1 .ov .modal:nth-of-type(2),
+.m-2 .ov .modal:nth-of-type(1) {
+  display: none;
+}
+
+/* Phần tử đã được nối điều hướng (xem src/config/links.js) */
+.sbf-user [data-link],
+.sbf-admin [data-link] {
+  cursor: pointer;
+}
+.sbf-user [data-link]:focus-visible,
+.sbf-admin [data-link]:focus-visible {
+  outline: 2px solid var(--navy);
+  outline-offset: 2px;
+}
+
+/* Thay cho hack [style*="border:2px solid #222"] của wireframe: thẻ kịch bản được chọn */
+.sbf-user .selcard {
+  border: 2px solid var(--red) !important;
+}

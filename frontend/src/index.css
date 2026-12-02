@@ -1,0 +1,11 @@
+@import "tailwindcss";
+
+/* Giao diện của wireframe đã duyệt (User + Admin) */
+@import "./styles/sbf-user.css";
+@import "./styles/sbf-admin.css";
+@import "./styles/sbf-landing.css";
+@import "./styles/sbf-overrides.css";
+
+body {
+  margin: 0;
+}
