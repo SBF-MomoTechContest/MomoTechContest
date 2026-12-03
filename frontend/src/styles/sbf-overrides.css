@@ -5,6 +5,24 @@ html {
   scroll-behavior: smooth; /* liên kết #story, #how... trên landing cuộn mượt */
 }
 
+/* Brand palette sampled from the approved Pantone reference. */
+.sbf-landing {
+  --bg: #f7f3ec;
+  --card: #fffaf3;
+  --deco: #dccfba;
+  --navy: #17253e;
+  --navy2: #283c5d;
+  --red: #4a0605;
+  --red2: #700f0c;
+}
+.sbf-admin {
+  --bg: #f7f3ec;
+  --card: #eee5d8;
+  --deco: #dccfba;
+  --navy: #17253e;
+  --red: #4a0605;
+}
+
 .sbf-user,
 .sbf-admin,
 .sbf-landing {
