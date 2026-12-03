@@ -81,6 +81,19 @@
 .dash-group-row strong { text-align:right; font-size:20px; font-variant-numeric:tabular-nums; }
 .dash-group-track { height:16px; border-radius:99px; background:#edf2f2; overflow:hidden; }
 .dash-group-track span { display:block; height:100%; border-radius:99px; background:#4a8f99; }
+.dash-amount-list { display:grid; gap:26px; margin-top:32px; }
+.dash-amount-row { display:grid; grid-template-columns:minmax(130px,1.4fr) minmax(70px,2fr) 72px; gap:13px; align-items:center; }
+.dash-amount-row b,.dash-amount-row small { display:block; }
+.dash-amount-row b { font-size:13px; }.dash-amount-row small { font-size:11px; color:#667c88; margin-top:4px; }
+.dash-amount-row strong { text-align:right; font-size:21px; font-variant-numeric:tabular-nums; }.dash-amount-row strong small { display:inline; font-size:11px; }
+.dash-amount-track { height:18px; background:#edf2f2; border-radius:99px; overflow:hidden; }.dash-amount-track span { display:block; height:100%; background:#4a8f99; border-radius:99px; }
+.dash-severity-list { display:grid; gap:22px; margin-top:34px; }
+.dash-severity-row { display:grid; grid-template-columns:minmax(100px,1fr) minmax(80px,2fr) 50px; gap:14px; align-items:center; }
+.dash-severity-row b,.dash-severity-row span { display:block; }.dash-severity-row b { font-size:14px; }.dash-severity-row div:first-child span { font-size:11px; color:#667c88; margin-top:3px; }
+.dash-severity-track { height:18px; background:#edf2f2; border-radius:99px; overflow:hidden; }.dash-severity-track span { height:100%; border-radius:99px; }
+.dash-severity-row strong { text-align:right; font-variant-numeric:tabular-nums; }
+.dash-line-wrap { margin-top:26px; }.dash-line { display:block; width:100%; height:150px; overflow:visible; }
+.dash-line-labels { display:flex; justify-content:space-between; gap:8px; }.dash-line-labels div { text-align:center; }.dash-line-labels b,.dash-line-labels small { display:block; }.dash-line-labels b { font-size:16px; }.dash-line-labels small { font-size:11px; color:#667c88; }
 @media (max-width:620px) { .dash-group-row { grid-template-columns:minmax(0,1fr) 65px; gap:8px; } .dash-group-track { grid-column:1 / -1; grid-row:2; } }
 @media (max-width:1100px) { .dash-kpi,.dash-dist,.dash-trend-panel { grid-column:span 12; } }
 @media (max-width:620px) { .dash-hero { padding:23px; flex-direction:column; align-items:start; } .dash-hero-number { text-align:left; } .dash-panel { padding:20px; } .dash-distribution { flex-direction:column; align-items:start; } .dash-donut { align-self:center; } .dash-legend { width:100%; } }

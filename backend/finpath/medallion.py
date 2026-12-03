@@ -8,7 +8,8 @@ import time
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
-from .dashboard import MIN_COHORT, build_spec, canonical_question, validate_plan
+from .dashboard import CATALOG, MIN_COHORT, build_spec, canonical_question, validate_plan
+from .dashboard_design import RuleDesigner
 from .query_templates import METRICS, TEMPLATE_VERSION, compile_query
 from .store import SQLiteStore
 
@@ -60,10 +61,26 @@ def save_definition(store: SQLiteStore, owner_id: str, plan: dict, *, kind: str 
 
 def ensure_default_definitions(store: SQLiteStore) -> list[str]:
     defaults = (
-        ("default-impact-v3", "impact_score", ["distribution", "kpi", "time_series"]),
+        ("default-impact-v4", "impact_score", ["distribution", "kpi", "amount_comparison"]),
         ("default-anomaly-v2", "anomaly_level", ["distribution", "time_series"]),
     )
     with store._connect() as db:
+        for row in db.execute("SELECT id,plan_json FROM gold_definitions WHERE kind='dynamic'").fetchall():
+            plan = validate_plan(json.loads(row["plan_json"]))
+            if plan["metric"] not in ("impact_score", "anomaly_level"):
+                continue
+            legacy_layouts = ({("distribution", "kpi"), ("distribution", "kpi", "time_series"),
+                               ("distribution", "kpi", "cohort_bar"), ("distribution", "cohort_bar")}
+                              if plan["metric"] == "impact_score" else
+                              {("distribution",), ("distribution", "cohort_bar")})
+            if tuple(plan["blocks"]) not in legacy_layouts:
+                continue
+            desired = RuleDesigner().design(plan, CATALOG[plan["metric"]]["blocks"])
+            if plan["blocks"] != desired:
+                plan["blocks"] = desired
+                plan["question"] = canonical_question(plan)
+                db.execute("UPDATE gold_definitions SET plan_json=? WHERE id=?", (json.dumps(plan), row["id"]))
+                db.execute("DELETE FROM gold_snapshots WHERE definition_id=?", (row["id"],))
         for definition_id, metric, blocks in defaults:
             plan = validate_plan({"question": f"Tổng quan {metric}", "metric": metric,
                                   "cohort": "all", "period_days": 90, "comparison": None, "blocks": blocks})
@@ -97,7 +114,7 @@ def refresh_gold(store: SQLiteStore, definition_id: str, *, min_cohort: int = MI
         if (snapshot and snapshot["source_revision"] == revision and
                 now - datetime.fromisoformat(snapshot["built_at"]) < timedelta(hours=1)):
             cached = json.loads(snapshot["payload_json"])
-            if cached.get("data_origin") == dataset and cached.get("insight_version") == "v2":
+            if cached.get("data_origin") == dataset and cached.get("insight_version") == "v3":
                 cached["question"] = display_question
                 for block in cached.get("blocks", []):
                     block["question"] = display_question
@@ -113,13 +130,14 @@ def refresh_gold(store: SQLiteStore, definition_id: str, *, min_cohort: int = MI
                       if compiled.scalar_sql and total >= min_cohort and
                       all(row["cohort_count"] >= min_cohort for row in rows) else None)
             trend_rows = db.execute(compiled.trend_sql, compiled.parameters).fetchall() if "time_series" in plan["blocks"] else []
+            amount_rows = db.execute(compiled.amount_sql, compiled.parameters).fetchall() if "amount_comparison" in plan["blocks"] else []
         except sqlite3.OperationalError as exc:
             if "interrupted" in str(exc).lower():
                 raise TimeoutError("Gold query budget exceeded") from exc
             raise
         finally:
             db.set_progress_handler(None, 0)
-        if metric == "high_impact_rate_by_group":
+        if metric in ("high_impact_rate_by_group", "high_anomaly_rate_by_group"):
             aggregates = {"cohort_count": total,
                           "cells": [{"count": row["cohort_count"], "high_users": row["high_users"]} for row in rows],
                           "values": [{"bucket": f"goal-{row['has_goal']}-large-{row['large_spend']}",
@@ -137,12 +155,20 @@ def refresh_gold(store: SQLiteStore, definition_id: str, *, min_cohort: int = MI
                                  "Điểm áp lực trung bình" if metric == "impact_score" else "Trung bình thời gian phục hồi ước tính"}
         first_month = (now - timedelta(days=plan["period_days"])).strftime("%Y-%m")
         current_month = now.strftime("%Y-%m")
-        aggregates["trend"] = [{"bucket": row["bucket"], "users": row["cohort_count"], "events": row["event_count"]}
+        aggregates["trend"] = [{"bucket": row["bucket"], "users": row["cohort_count"], "events": row["event_count"],
+                                **({"high_events": row["high_events"], "high_users": row["high_users"],
+                                    "rate": round(100 * row["high_events"] / row["event_count"], 1)}
+                                   if metric == "anomaly_level" else {})}
                                for row in trend_rows if row["cohort_count"] >= min_cohort
+                               and (metric != "anomaly_level" or row["high_users"] >= min_cohort)
                                and first_month < row["bucket"] < current_month]
+        if "amount_comparison" in plan["blocks"]:
+            aggregates["amount_comparison"] = [{"bucket": row["bucket"], "users": row["cohort_count"],
+                                                "events": row["event_count"], "score": round(row["avg_score"], 1)}
+                                               for row in amount_rows]
         payload = build_spec({**plan, "question": display_question}, aggregates, min_cohort)
         payload.update({"definition_id": definition_id, "question": display_question, "data_origin": dataset,
-                        "insight_version": "v2",
+                        "insight_version": "v3",
                         "source_revision": revision,
                         "built_at": now.astimezone(timezone.utc).isoformat(), "template_id": definition["template_id"]})
         db.execute("""INSERT INTO gold_snapshots(definition_id,source_revision,built_at,payload_json)
@@ -154,6 +180,7 @@ def refresh_gold(store: SQLiteStore, definition_id: str, *, min_cohort: int = MI
 
 def refresh_registered_gold(store: SQLiteStore) -> list[dict]:
     """Worker entry point: refresh saved and default dashboards after Silver changes."""
+    ensure_default_definitions(store)
     with store._connect() as db:
         ids = [row[0] for row in db.execute("SELECT id FROM gold_definitions ORDER BY id")]
     return [refresh_gold(store, definition_id) for definition_id in ids]

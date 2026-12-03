@@ -23,6 +23,10 @@ METRICS = {
         "id": "high_impact_goal_amount_v1",
         "present": "impact_score IS NOT NULL",
     },
+    "high_anomaly_rate_by_group": {
+        "id": "high_anomaly_goal_amount_v1",
+        "present": "anomaly_level IS NOT NULL",
+    },
 }
 COHORTS = {
     "all": ("1=1", ()),
@@ -40,6 +44,7 @@ class CompiledQuery:
     parameters: tuple
     scalar_sql: str | None
     trend_sql: str
+    amount_sql: str | None = None
 
 
 def compile_query(metric: str, cohort: str, period_days: int, now: datetime,
@@ -56,15 +61,16 @@ def compile_query(metric: str, cohort: str, period_days: int, now: datetime,
              " AND user_id LIKE ?" if dataset == "synthetic" else "")
     where = f"occurred_at >= ? AND {condition} AND {item['present']}{scope}"
     cutoff = (now - timedelta(days=period_days)).astimezone(timezone.utc).isoformat()
-    parameters = (cutoff, *values, *(("demo-cohort-v4-%",) if dataset == "synthetic" else
+    parameters = (cutoff, *values, *(("demo-cohort-v6-%",) if dataset == "synthetic" else
                                     ("demo-cohort-%",) if dataset == "live" else ()))
-    if metric == "high_impact_rate_by_group":
+    if metric in ("high_impact_rate_by_group", "high_anomaly_rate_by_group"):
         if cohort != "all":
             raise ValueError("group comparison requires all cohorts")
+        high = "impact_score >= 0.66" if metric == "high_impact_rate_by_group" else "anomaly_level = 'high'"
         group_sql = ("SELECT has_goal, CASE WHEN amount >= 3000000 THEN 1 ELSE 0 END AS large_spend, "
                      "COUNT(DISTINCT user_id) AS cohort_count, COUNT(*) AS event_count, "
-                     "COUNT(DISTINCT CASE WHEN impact_score >= 0.66 THEN user_id END) AS high_users, "
-                     "SUM(CASE WHEN impact_score >= 0.66 THEN 1 ELSE 0 END) AS high_events "
+                     f"COUNT(DISTINCT CASE WHEN {high} THEN user_id END) AS high_users, "
+                     f"SUM(CASE WHEN {high} THEN 1 ELSE 0 END) AS high_events "
                      f"FROM silver_reports WHERE {where} GROUP BY has_goal, large_spend ORDER BY has_goal, large_spend")
         return CompiledQuery(item["id"], group_sql,
                              f"SELECT COUNT(DISTINCT user_id) FROM silver_reports WHERE {where}",
@@ -79,6 +85,15 @@ def compile_query(metric: str, cohort: str, period_days: int, now: datetime,
                     else f"SELECT AVG(impact_score)*100 FROM silver_reports WHERE {where}" if metric == "impact_score"
                     else None),
         trend_sql=(f"SELECT strftime('%Y-%m',occurred_at) AS bucket, COUNT(DISTINCT user_id) AS cohort_count, "
+                   "COUNT(DISTINCT CASE WHEN anomaly_level = 'high' THEN user_id END) AS high_users, "
+                   "SUM(CASE WHEN anomaly_level = 'high' THEN 1 ELSE 0 END) AS high_events, "
+                   f"COUNT(*) AS event_count FROM silver_reports WHERE {where} "
+                   "GROUP BY strftime('%Y-%m',occurred_at) ORDER BY bucket" if metric == "anomaly_level" else
+                   f"SELECT strftime('%Y-%m',occurred_at) AS bucket, COUNT(DISTINCT user_id) AS cohort_count, "
                    f"COUNT(*) AS event_count FROM silver_reports WHERE {where} "
                    "GROUP BY strftime('%Y-%m',occurred_at) ORDER BY bucket"),
+        amount_sql=("SELECT CASE WHEN amount >= 3000000 THEN 'large' ELSE 'regular' END AS bucket, "
+                    "COUNT(DISTINCT user_id) AS cohort_count, COUNT(*) AS event_count, "
+                    f"AVG(impact_score)*100 AS avg_score FROM silver_reports WHERE {where} "
+                    "GROUP BY bucket ORDER BY bucket" if metric == "impact_score" else None),
     )

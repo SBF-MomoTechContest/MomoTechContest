@@ -8,14 +8,15 @@ from urllib.request import Request, urlopen
 from .prompt_analysis import INTENT_METRICS, PromptAnalysis, RuleAnalyst, ANALYSIS_VERSION
 
 CATALOG = {
-    "impact_score": {"label": "Áp lực khoản chi so với nhịp chi tiêu dự kiến", "unit": "/100", "blocks": ["distribution", "kpi", "time_series", "cohort_bar"]},
+    "impact_score": {"label": "Áp lực khoản chi so với nhịp chi tiêu dự kiến", "unit": "/100", "blocks": ["distribution", "kpi", "time_series", "cohort_bar", "amount_comparison"]},
     "recovery_days": {"label": "Thời gian phục hồi", "unit": "ngày", "blocks": ["distribution", "kpi", "cohort_bar"]},
     "report_open_rate": {"label": "Tỷ lệ mở báo cáo", "unit": "%", "blocks": ["kpi", "time_series"]},
     "plan_adjustment_rate": {"label": "Tỷ lệ điều chỉnh kế hoạch", "unit": "%", "blocks": ["kpi", "time_series"]},
     "anomaly_level": {"label": "Mức khác thường so với thói quen chi tiêu", "unit": "%", "blocks": ["distribution", "time_series", "cohort_bar"]},
     "high_impact_rate_by_group": {"label": "Nhóm có tỷ lệ khoản chi áp lực cao nhất", "unit": "%", "blocks": ["cohort_bar"]},
+    "high_anomaly_rate_by_group": {"label": "Nhóm có tỷ lệ khoản chi khác thường cao nhất", "unit": "%", "blocks": ["cohort_bar"]},
 }
-BLOCK_SPANS = {"kpi": (3, 3), "distribution": (6, 8), "time_series": (6, 8), "cohort_bar": (6, 12), "table": (6, 12)}
+BLOCK_SPANS = {"kpi": (3, 3), "distribution": (6, 8), "time_series": (6, 8), "cohort_bar": (6, 12), "amount_comparison": (6, 12), "table": (6, 12)}
 PROMPT_VERSION = "semantic-query-planner-v4"
 SYSTEM_PROMPT = """Map the supplied controlled business intent to an aggregate semantic query. Input is structured and validated by the server. Return JSON only: status, metric, cohort, period_days, comparison. Choose only from the supplied knowledge base and catalog. Never produce SQL, DDL, table names, dashboard blocks, personal data or numeric results. The human must confirm the interpretation before execution."""
 MIN_COHORT = 50  # Prototype default; deployment policy must set this explicitly.
@@ -28,6 +29,7 @@ KNOWLEDGE_BASE = {
         "recovery_days": "legacy v1 model only; no new v2 data",
         "anomaly_level": "model anomaly category; source Silver report",
         "high_impact_rate_by_group": "share of Silver reports with impact_score >= 0.66 in each goal-by-amount segment",
+        "high_anomaly_rate_by_group": "share of Silver reports with anomaly_level high in each goal-by-amount segment",
     },
     "unavailable_metrics": ["report_open_rate", "plan_adjustment_rate"],
     "constraints": ["minimum 50 distinct users per cell", "approved SQL templates only",
@@ -46,8 +48,9 @@ def canonical_question(plan: dict) -> str:
     metric, cohort, days = plan["metric"], plan["cohort"], plan["period_days"]
     if metric not in CATALOG or cohort not in ("all", "large_spend", "has_goal", "no_goal") or type(days) is not int:
         raise ValueError("invalid canonical question fields")
-    if metric == "high_impact_rate_by_group":
-        return f"Nhóm nào có tỷ lệ khoản chi gây áp lực cao nhất trong {days} ngày?"
+    if metric in ("high_impact_rate_by_group", "high_anomaly_rate_by_group"):
+        subject = "áp lực cao" if metric == "high_impact_rate_by_group" else "khác thường mức cao"
+        return f"Nhóm nào có tỷ lệ báo cáo khoản chi ở mức {subject} cao nhất trong {days} ngày?"
     return f"{CATALOG[metric]['label']} · {COHORT_LABELS[cohort]} · {days} ngày"
 
 
@@ -71,12 +74,13 @@ def preflight_prompt(prompt: str) -> str | None:
 
 CLARIFICATION_OPTIONS = [
     {"id": "high_impact_rate_by_group", "label": "So sánh tỷ lệ khoản chi áp lực cao giữa các nhóm"},
+    {"id": "high_anomaly_rate_by_group", "label": "So sánh tỷ lệ khoản chi khác thường giữa các nhóm"},
     {"id": "impact_score", "label": "Áp lực khoản chi so với nhịp chi tiêu dự kiến"},
     {"id": "anomaly_level", "label": "Mức khác thường so với thói quen chi tiêu"},
     {"id": "recovery_days", "label": "Thời gian phục hồi ước tính (mô hình cũ)"},
 ]
 CHOICE_INTENTS = {"impact_score": "impact", "anomaly_level": "unusual_spend", "recovery_days": "recovery",
-                  "high_impact_rate_by_group": "high_impact_group"}
+                  "high_impact_rate_by_group": "high_impact_group", "high_anomaly_rate_by_group": "high_anomaly_group"}
 
 
 def interpret_prompt(prompt: str, planner: Planner, designer=None, analyst=None, metric_choice: str | None = None) -> dict:
@@ -110,7 +114,7 @@ def interpret_prompt(prompt: str, planner: Planner, designer=None, analyst=None,
         raise ValueError("semantic filters do not match analyzed intent")
     semantic = {"metric": metric, "cohort": proposal.get("cohort"),
                 "period_days": proposal.get("period_days"), "comparison": proposal.get("comparison")}
-    if metric == "high_impact_rate_by_group" and semantic["cohort"] != "all":
+    if metric in ("high_impact_rate_by_group", "high_anomaly_rate_by_group") and semantic["cohort"] != "all":
         return {"status": "needs_clarification", "missing": "cohort",
                 "question": "Câu hỏi vừa yêu cầu so sánh nhóm vừa giới hạn một nhóm. Hãy hỏi lại phạm vi so sánh.",
                 "options": CLARIFICATION_OPTIONS}
@@ -121,17 +125,22 @@ def interpret_prompt(prompt: str, planner: Planner, designer=None, analyst=None,
         from .dashboard_design import RuleDesigner
         designer = RuleDesigner()
     blocks = designer.design(semantic, CATALOG[metric]["blocks"])
+    validate_plan({"question": question, **semantic, "blocks": blocks})
+    signature = ("amount_comparison" if metric == "impact_score" and semantic["cohort"] != "large_spend" else
+                 "time_series" if metric in ("impact_score", "anomaly_level") else None)
+    if signature and signature not in blocks:
+        blocks = [block for block in blocks if block != "cohort_bar"][:3] + [signature]
     plan = validate_plan({"question": question, **semantic, "blocks": blocks})
-    interpretation = (f"So sánh tỷ lệ báo cáo khoản chi có điểm áp lực từ 66/100 trở lên giữa bốn nhóm: "
+    interpretation = (f"So sánh tỷ lệ báo cáo khoản chi {('có điểm áp lực từ 66/100 trở lên' if metric == 'high_impact_rate_by_group' else 'khác thường mức cao')} giữa bốn nhóm: "
                       f"có/chưa có mục tiêu × khoản chi từ/dưới 3 triệu đồng, trong {semantic['period_days']} ngày. "
                       "Mẫu số là số báo cáo khoản chi trong từng nhóm."
-                      if metric == "high_impact_rate_by_group" else
+                      if metric in ("high_impact_rate_by_group", "high_anomaly_rate_by_group") else
                       f"Xem {CATALOG[metric]['label'].lower()} cho {COHORT_LABELS[semantic['cohort']]} trong {semantic['period_days']} ngày.")
     return {"status": "draft", "plan": plan,
             "interpretation": interpretation,
             "prompt_version": PROMPT_VERSION, "analysis_version": ANALYSIS_VERSION,
             "knowledge_version": KNOWLEDGE_BASE["version"],
-            "design_version": "dashboard-design-v1"}
+            "design_version": "dashboard-design-v2"}
 
 
 class RulePlanner:
@@ -189,8 +198,10 @@ def validate_plan(plan: dict) -> dict:
         raise ValueError("unsupported blocks")
     if plan.get("comparison") is not None:
         raise ValueError("comparison template unavailable")
-    if metric == "high_impact_rate_by_group" and (plan["cohort"] != "all" or blocks != ["cohort_bar"]):
+    if metric in ("high_impact_rate_by_group", "high_anomaly_rate_by_group") and (plan["cohort"] != "all" or blocks != ["cohort_bar"]):
         raise ValueError("group comparison requires all cohorts and cohort_bar")
+    if "amount_comparison" in blocks and plan["cohort"] == "large_spend":
+        raise ValueError("amount comparison needs both amount bands")
     question = plan.get("question")
     if not isinstance(question, str) or not 5 <= len(question.strip()) <= 500 or any(ord(ch) < 32 for ch in question):
         raise ValueError("invalid question")
@@ -212,7 +223,12 @@ def build_spec(plan: dict, aggregates: dict, min_cohort: int = MIN_COHORT) -> di
         return {"status": "invalid_aggregate"}
     if "kpi" in plan["blocks"] and not isinstance(aggregates.get("kpi"), dict):
         return {"status": "invalid_aggregate"}
-    if plan["metric"] == "high_impact_rate_by_group" and (len(cells) != 4 or
+    if "amount_comparison" in plan["blocks"] and (not isinstance(aggregates.get("amount_comparison"), list) or
+            len(aggregates["amount_comparison"]) != 2 or
+            any(type(row.get("users")) is not int or row["users"] < min_cohort
+                for row in aggregates["amount_comparison"])):
+        return {"status": "suppressed", "minimum_cohort": min_cohort}
+    if plan["metric"] in ("high_impact_rate_by_group", "high_anomaly_rate_by_group") and (len(cells) != 4 or
             any(type(cell.get("high_users")) is not int or cell["high_users"] < min_cohort for cell in cells)):
         return {"status": "suppressed", "minimum_cohort": min_cohort}
     return {"status": "ready", "question": plan["question"], "filters": {k: plan[k] for k in ("cohort", "period_days")},
@@ -221,5 +237,6 @@ def build_spec(plan: dict, aggregates: dict, min_cohort: int = MIN_COHORT) -> di
                         "unit": CATALOG[plan["metric"]]["unit"], "min_span": BLOCK_SPANS[kind][0],
                         "preferred_span": BLOCK_SPANS[kind][1],
                         "data": aggregates["kpi"] if kind == "kpi" else
+                                aggregates["amount_comparison"] if kind == "amount_comparison" else
                                 aggregates.get("trend", []) if kind == "time_series" else values}
                        for kind in plan["blocks"]]}

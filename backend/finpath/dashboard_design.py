@@ -14,10 +14,14 @@ class Designer(Protocol):
 
 class RuleDesigner:
     def design(self, semantic: dict, allowed_blocks: list[str]) -> list[str]:
-        if semantic["metric"] == "high_impact_rate_by_group":
+        if semantic["metric"] in ("high_impact_rate_by_group", "high_anomaly_rate_by_group"):
             return ["cohort_bar"]
-        # A cohort bar would repeat the distribution until comparison data exists.
-        return [block for block in ("distribution", "kpi", "time_series") if block in allowed_blocks]
+        if semantic["metric"] == "impact_score":
+            trailing = "amount_comparison" if semantic["cohort"] in ("all", "has_goal", "no_goal") else "time_series"
+            return ["distribution", "kpi", trailing]
+        if semantic["metric"] == "anomaly_level":
+            return ["distribution", "time_series"]
+        return [block for block in ("distribution", "kpi") if block in allowed_blocks]
 
 
 class LLMDesigner:

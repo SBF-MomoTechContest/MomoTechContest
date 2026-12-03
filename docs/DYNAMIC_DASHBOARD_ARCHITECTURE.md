@@ -33,9 +33,11 @@ Admin text is untrusted. The server rejects obvious instruction, mutation, indiv
 
 | Metric | Source and calculation | Gold template | Supported blocks |
 | --- | --- | --- | --- |
-| `impact_score` | Silver model v2 impact score (0–1), grouped low/medium/high; average displayed as percent | `impact_distribution_v2` | distribution, KPI, cohort bar |
+| `impact_score` | Silver model v2 impact score (0–1), grouped low/medium/high; average displayed as points out of 100 | `impact_distribution_v2` | distribution, KPI, amount comparison, monthly count fallback |
 | `recovery_days` | Legacy v1 only: recovery range midpoint × 7; no new v2 facts | `recovery_distribution_v1` | distribution, KPI, cohort bar |
-| `anomaly_level` | Silver model category grouped by low/medium/high | `anomaly_distribution_v1` | distribution, cohort bar |
+| `anomaly_level` | Silver model category grouped by low/medium/high | `anomaly_distribution_v1` | distribution, monthly high-rate line |
+| `high_impact_rate_by_group` | Reports with impact score ≥ 0.66 divided by all reports in each goal × amount segment | `high_impact_goal_amount_v1` | ranked cohort bars |
+| `high_anomaly_rate_by_group` | Reports with anomaly level high divided by all reports in each goal × amount segment | `high_anomaly_goal_amount_v1` | ranked cohort bars |
 | `report_open_rate` | Needs report-open event fact | unavailable | none yet |
 | `plan_adjustment_rate` | Needs plan-adjustment event fact | unavailable | none yet |
 

@@ -205,27 +205,27 @@ def test_dashboard_draft_confirmation_rejects_unapproved_metric():
 
 def test_dynamic_gold_snapshot_rebuilds_after_silver_change(tmp_path):
     store = SQLiteStore(str(tmp_path / "gold.db"))
-    assert ensure_default_definitions(store) == ["default-impact-v3", "default-anomaly-v2"]
+    assert ensure_default_definitions(store) == ["default-impact-v4", "default-anomaly-v2"]
     plan = {"question": "Thời gian phục hồi", "metric": "recovery_days", "cohort": "all",
             "period_days": 90, "comparison": None, "blocks": ["distribution", "kpi"]}
     definition = save_definition(store, "admin", plan)
     first = refresh_gold(store, definition["id"])
     assert first["status"] == "suppressed"
     now = datetime.now(timezone.utc)
-    for index in range(60):
+    for index in range(100):
         assert publish_silver_report(store, report_id=f"r-{index}", user_id=f"u-{index}",
-                                     occurred_at=now, amount=100, recovery_days=20,
+                                     occurred_at=now, amount=4_000_000 if index < 50 else 100, recovery_days=20,
                                      anomaly_level="low", has_goal=False, model_version="fake", impact_score=0.5)
     second = refresh_gold(store, definition["id"])
     assert second["status"] == "ready"
-    assert second["cohort_count"] == 60
+    assert second["cohort_count"] == 100
     assert second["blocks"][1]["data"]["value"] == 20
-    assert second["source_revision"] == 60
+    assert second["source_revision"] == 100
     assert refresh_gold(store, definition["id"])["built_at"] == second["built_at"]
     assert not publish_silver_report(store, report_id="r-0", user_id="u-0", occurred_at=now,
                                      amount=100, recovery_days=20, anomaly_level="low",
                                      has_goal=False, model_version="fake")
-    impact = refresh_gold(store, "default-impact-v3")
+    impact = refresh_gold(store, "default-impact-v4")
     assert impact["status"] == "ready"
     assert "nhịp chi tiêu dự kiến" in impact["question"]
     assert impact["blocks"][1]["data"]["value"] == 50.0

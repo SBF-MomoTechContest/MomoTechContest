@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 import io
 import json
 
@@ -14,6 +14,7 @@ from finpath.prompt_analysis import LLMAnalyst, RuleAnalyst
 from finpath.query_templates import compile_query
 from finpath.report_view import CopyRequest, LLMCopywriter
 from finpath.store import SQLiteStore
+from scripts.seed_admin_cohort import seed
 
 
 @pytest.fixture(autouse=True)
@@ -108,11 +109,43 @@ def test_group_rate_question_preserves_comparison_in_draft():
     compiled = compile_query("high_impact_rate_by_group", "all", 90, datetime.now(timezone.utc), "synthetic")
     assert compiled.template_id == "high_impact_goal_amount_v1"
     assert "COUNT(DISTINCT CASE WHEN impact_score >= 0.66" in compiled.rows_sql
-    assert compiled.parameters[-1] == "demo-cohort-v4-%"
+    assert compiled.parameters[-1] == "demo-cohort-v6-%"
     with pytest.raises(ValueError):
         compile_query("high_impact_rate_by_group", "has_goal", 90, datetime.now(timezone.utc))
     low_question = interpret_prompt("Nhóm nào có tỷ lệ khoản chi tác động thấp trong 90 ngày?", RulePlanner())
     assert low_question["status"] != "draft" or low_question["plan"]["metric"] != "high_impact_rate_by_group"
+    anomaly_question = interpret_prompt("Nhóm nào có tỷ lệ khoản chi bất thường cao nhất trong 90 ngày?", RulePlanner())
+    assert anomaly_question["plan"]["metric"] == "high_anomaly_rate_by_group"
+
+
+def test_dashboard_assets_persist_and_reopen_with_distinct_specs():
+    seed(api.store, date.today())
+    client = TestClient(api.app)
+    prompts = {
+        "impact_score": "Áp lực khoản chi trong 90 ngày qua thế nào?",
+        "anomaly_level": "Mức bất thường của khoản chi trong 90 ngày qua thế nào?",
+        "high_impact_rate_by_group": "Nhóm nào có tỷ lệ giao dịch tác động cao nhất trong 90 ngày qua?",
+        "high_anomaly_rate_by_group": "Nhóm nào có tỷ lệ khoản chi bất thường cao nhất trong 90 ngày qua?",
+    }
+    layouts = {}
+    for metric, prompt in prompts.items():
+        draft = client.post("/v1/demo/admin/dashboard/drafts", json={"prompt": prompt}).json()
+        assert draft["status"] == "draft" and draft["metric"] == metric
+        plan = {key: draft[key] for key in ("question", "metric", "cohort", "period_days", "comparison", "blocks")}
+        confirmed = client.post("/v1/demo/admin/dashboard/confirm", json={
+            "draft_id": draft["draft_id"], "plan": plan})
+        assert confirmed.status_code == 200
+        snapshot = confirmed.json()["snapshot"]
+        assert snapshot["status"] == "ready"
+        definition_id = confirmed.json()["definition"]["id"]
+        reopened = client.get(f"/v1/demo/admin/dashboard/{definition_id}")
+        assert reopened.status_code == 200 and reopened.json()["blocks"] == snapshot["blocks"]
+        layouts[metric] = [block["type"] for block in snapshot["blocks"]]
+    assert layouts["impact_score"] == ["distribution", "kpi", "amount_comparison"]
+    assert layouts["anomaly_level"] == ["distribution", "time_series"]
+    assert layouts["high_impact_rate_by_group"] == ["cohort_bar"]
+    assert layouts["high_anomaly_rate_by_group"] == ["cohort_bar"]
+    assert len(client.get("/v1/demo/admin/dashboards").json()) == 4
 
 
 def test_draft_survives_store_reopen_but_owner_cannot_be_switched(tmp_path):

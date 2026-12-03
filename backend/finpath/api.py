@@ -53,7 +53,7 @@ class ScenarioInput(BaseModel):
 class PromptInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     prompt: str = Field(min_length=5, max_length=500)
-    metric_choice: Literal["impact_score", "anomaly_level", "recovery_days", "high_impact_rate_by_group"] | None = None
+    metric_choice: Literal["impact_score", "anomaly_level", "recovery_days", "high_impact_rate_by_group", "high_anomaly_rate_by_group"] | None = None
     owner_id: str = Field(default="demo-admin", min_length=1, max_length=80)
 
 
@@ -241,5 +241,10 @@ def list_dashboards(identity: Identity = Depends(current_identity)):
         rows = db.execute("SELECT id,kind,plan_json,created_at FROM gold_definitions WHERE owner_id=? ORDER BY created_at DESC",
                           (identity.sub,)).fetchall()
     import json
-    return [{"id": row["id"], "kind": row["kind"], "plan": json.loads(row["plan_json"]),
-             "created_at": row["created_at"]} for row in rows]
+    result = []
+    for row in rows:
+        plan = json.loads(row["plan_json"])
+        plan["question"] = canonical_question(plan)
+        result.append({"id": row["id"], "kind": row["kind"], "plan": plan,
+                       "created_at": row["created_at"]})
+    return result
