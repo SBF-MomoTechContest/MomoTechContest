@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import hashlib
 import json
+from datetime import timezone
 from pathlib import Path
 
 from .ml import ModelRequest, ModelResponse, UnconfiguredModelClient
@@ -32,7 +33,7 @@ class LocalArtifactModelClient:
                 {
                     "amount": item.amount,
                     "direction": item.direction,
-                    "occurred_at": item.occurred_at,
+                    "occurred_at": item.occurred_at.astimezone(timezone.utc),
                 }
                 for item in request.history
             ],
@@ -41,7 +42,7 @@ class LocalArtifactModelClient:
         candidate = {
             "amount": request.candidate.amount,
             "direction": request.candidate.direction,
-            "occurred_at": request.candidate.occurred_at,
+            "occurred_at": request.candidate.occurred_at.astimezone(timezone.utc),
             "parse_confidence": request.candidate.parse_confidence,
         }
         raw = self.service.analyze(

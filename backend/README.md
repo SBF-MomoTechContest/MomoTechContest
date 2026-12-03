@@ -20,6 +20,8 @@ py -m uvicorn finpath.serve:app --host 127.0.0.1 --port 8080
 
 FE dev: `npm run dev -- --host 127.0.0.1` trong `frontend/`, backend: `py -m uvicorn finpath.api:app --host 127.0.0.1 --port 8000` trong `backend/`. Vite proxy `/api` tới backend. Bản build production dùng `finpath.serve:app` ở cổng 8080 và `/api/health`.
 
+Để nạp lịch sử giả 90 ngày cho `contest-user`, chạy `py backend/scripts/seed_demo_history.py` từ gốc repo. Script chỉ thêm giao dịch có source `demo:*`, không xoá dữ liệu cũ và dùng idempotency key cố định theo ngày/loại. Dùng `--as-of YYYY-MM-DD` để cố định ngày kết thúc khi tái hiện cùng một bộ dữ liệu; lần chạy lại cùng ngày không tạo bản ghi trùng. Đây là dữ liệu tổng hợp VND phục vụ demo, không phải giao dịch từ CoFinFAD.
+
 Chạy `py -m pytest backend/tests ml/tests -q -p no:cacheprovider` từ gốc repository. Các test artifact thật tự skip nếu chưa có artifact.
 
 ## Luồng dữ liệu và an toàn

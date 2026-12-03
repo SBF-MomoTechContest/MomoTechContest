@@ -8,6 +8,14 @@ import {
 } from '../services/finpath.js'
 
 const money = (amount) => new Intl.NumberFormat('vi-VN').format(amount) + ' ₫'
+const DEMO_CATEGORIES = {
+  salary: 'Lương', rent: 'Tiền thuê nhà', utilities: 'Điện nước', phone: 'Điện thoại',
+  'meal-commute': 'Ăn trưa và đi lại', groceries: 'Đi chợ', leisure: 'Giải trí',
+  health: 'Y tế', repair: 'Sửa chữa', freelance: 'Thu nhập thêm',
+}
+const transactionLabel = (item) => item.source?.startsWith('demo:')
+  ? `Dữ liệu mẫu · ${DEMO_CATEGORIES[item.source.slice(5)] || 'Giao dịch'}`
+  : item.direction === 'out' ? 'Khoản chi' : 'Khoản thu'
 const when = (value) => new Date(value).toLocaleString('vi-VN')
 const today = () => new Date().toISOString().slice(0, 10)
 const dateTime = (date) => new Date(`${date}T12:00:00`).toISOString()
@@ -63,7 +71,7 @@ export function UserOverview() {
     <div className="r"><div><h2>Tổng quan</h2><p className="sm mut">Dữ liệu giao dịch đã ghi nhận</p></div><Link className="btn" to="/user/thu-khoan">Thử khoản chi/thu</Link></div>
     <State loading={tx.loading || goal.loading} error={tx.error || goal.error} />
     {!tx.loading && !tx.error && <div className="g g2">
-      <div className="card"><h3>Giao dịch gần đây</h3>{tx.data?.length ? tx.data.slice(0, 5).map((item) => <div className="row" key={item.id}><div className="i"><b>{item.direction === 'out' ? 'Khoản chi' : 'Khoản thu'}</b><small>{when(item.occurred_at)}</small></div><b>{money(item.amount)}</b><Link to={`/user/lich-su/bao-cao?tx=${item.id}`}>Xem báo cáo</Link></div>) : <p>Chưa có giao dịch. Hãy thêm giao dịch demo ở Lịch sử.</p>}<Link className="btn s" to="/user/lich-su">Xem lịch sử</Link></div>
+      <div className="card"><h3>Giao dịch gần đây</h3>{tx.data?.length ? tx.data.slice(0, 5).map((item) => <div className="row" key={item.id}><div className="i"><b>{transactionLabel(item)}</b><small>{when(item.occurred_at)}</small></div><b>{money(item.amount)}</b><Link to={`/user/lich-su/bao-cao?tx=${item.id}`}>Xem báo cáo</Link></div>) : <p>Chưa có giao dịch. Hãy thêm giao dịch demo ở Lịch sử.</p>}<Link className="btn s" to="/user/lich-su">Xem lịch sử</Link></div>
       <div className="card"><h3>Mục tiêu của bạn</h3>{goal.data ? <><b>{goal.data.name}</b><p>Đích: {money(goal.data.target_amount)} · {new Date(goal.data.target_date).toLocaleDateString('vi-VN')}</p><p className="sm mut">Chưa ước lượng tiến độ hoặc ngày đạt mục tiêu từ lịch sử giao dịch.</p></> : <p>Chưa có mục tiêu.</p>}<Link className="btn s" to="/user/ke-hoach">Quản lý mục tiêu</Link></div>
     </div>}
   </div>
@@ -90,7 +98,7 @@ export function UserHistory() {
   return <div className="col" style={{ gap: 18 }}><h2>Lịch sử giao dịch</h2>
     <form className="card col" onSubmit={submit} style={{ gap: 12 }}><h3>Thêm giao dịch demo</h3><div className="rs"><label>Số tiền (₫)<input className="in" type="number" min="1" required value={amount} onChange={(e) => setAmount(e.target.value)} /></label><label>Chiều tiền<select className="in" value={direction} onChange={(e) => setDirection(e.target.value)}><option value="out">Tiền ra</option><option value="in">Tiền vào</option></select></label><label>Ngày<input className="in" type="date" required value={date} onChange={(e) => setDate(e.target.value)} /></label></div><button className="btn" disabled={busy}>Lưu giao dịch</button><p className="sm mut">Chỉ lưu số tiền, chiều tiền và thời điểm. Không nhập OTP hoặc thông báo gốc.</p>{error && <p role="alert">{error}</p>}</form>
     <State loading={remote.loading} error={remote.error} />
-    <div className="card"><div className="r"><h3>Đã ghi nhận</h3><select aria-label="Lọc chiều tiền" className="in" value={filter} onChange={(e) => setFilter(e.target.value)}><option value="all">Tất cả</option><option value="in">Tiền vào</option><option value="out">Tiền ra</option></select></div>{rows.length ? rows.map((item) => <div className="row" key={item.id}><div className="i"><b>{item.direction === 'out' ? 'Khoản chi' : 'Khoản thu'}</b><small>{when(item.occurred_at)}</small></div><b>{item.direction === 'out' ? '−' : '+'}{money(item.amount)}</b><Link to={`/user/lich-su/bao-cao?tx=${item.id}`}>Báo cáo ›</Link></div>) : <p>Không có giao dịch phù hợp.</p>}</div>
+    <div className="card" style={{ maxHeight: 560, overflowY: 'auto' }}><div className="r"><h3>Đã ghi nhận</h3><select aria-label="Lọc chiều tiền" className="in" value={filter} onChange={(e) => setFilter(e.target.value)}><option value="all">Tất cả</option><option value="in">Tiền vào</option><option value="out">Tiền ra</option></select></div>{rows.length ? rows.map((item) => <div className="row" key={item.id}><div className="i"><b>{transactionLabel(item)}</b><small>{when(item.occurred_at)}</small></div><b>{item.direction === 'out' ? '−' : '+'}{money(item.amount)}</b><Link to={`/user/lich-su/bao-cao?tx=${item.id}`}>Báo cáo ›</Link></div>) : <p>Không có giao dịch phù hợp.</p>}</div>
   </div>
 }
 

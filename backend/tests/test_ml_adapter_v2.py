@@ -32,7 +32,7 @@ def authenticated_model_user():
     reason="local trained artifacts are not available",
 )
 def test_local_artifact_adapter_returns_v2_report_under_latency_budget():
-    cutoff = datetime(2023, 12, 15, 12, tzinfo=timezone.utc)
+    cutoff = datetime(2023, 12, 15, 12, tzinfo=timezone(timedelta(hours=7)))
     history = []
     for index in range(45):
         direction = "in" if index % 7 == 0 else "out"
