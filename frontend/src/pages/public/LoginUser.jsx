@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import logo from '../../assets/sbf/logo.png'
 import { USE_MOCK } from '../../config/env.js'
+import { DEMO_ACCOUNTS } from '../../mocks/authMock.js'
 import { login } from '../../services/authService.js'
 
 // Chuyển từ SBF_Landing_Login_Lowfi.html (mục L2 — Đăng nhập người dùng), có form chạy thật.
@@ -20,7 +21,7 @@ export default function LoginUser() {
 
   async function onSubmit(e) {
     e.preventDefault()
-    if (!USE_MOCK && (!phone.trim() || !password)) {
+    if (!phone.trim() || !password) {
       setError('Bạn nhập số điện thoại và mật khẩu giúp SBF nhé.')
       return
     }
@@ -32,8 +33,12 @@ export default function LoginUser() {
       const target = next && next.startsWith('/user') ? next : '/user'
       navigate(target, { replace: true })
       return session
-    } catch {
-      setError('SBF chưa đăng nhập được. Bạn kiểm tra lại số điện thoại và mật khẩu rồi thử lại nhé.')
+    } catch (err) {
+      setError(
+        err?.code === 'INVALID' || err?.response?.status === 401
+          ? 'Số điện thoại hoặc mật khẩu chưa đúng. Bạn kiểm tra lại giúp SBF nhé.'
+          : 'SBF chưa đăng nhập được. Bạn thử lại sau ít phút nhé.',
+      )
     } finally {
       setLoading(false)
     }
@@ -101,9 +106,27 @@ export default function LoginUser() {
               <button type="submit" className="btn lg w" disabled={loading}>
                 {loading ? 'Đang đăng nhập…' : 'Đăng nhập'}
               </button>
+              <div className="div">hoặc</div>
+              <p className="sm" style={{ textAlign: 'center' }}>
+                Chưa có tài khoản?{' '}
+                <Link to="/dang-ky" style={{ textDecoration: 'underline', fontWeight: 500 }}>Đăng ký</Link>
+              </p>
               <div className="note">SBF không bao giờ hỏi mật khẩu hay mã OTP ngân hàng của bạn.</div>
               {USE_MOCK && (
-                <div className="note">Chế độ demo: chưa nối BE, nhập gì cũng vào được.</div>
+                <div className="note demo">
+                  <b>Tài khoản demo</b> (chỉ để thử): {DEMO_ACCOUNTS.user.display} · mật khẩu {DEMO_ACCOUNTS.user.password}
+                  <button
+                    type="button"
+                    className="linkbtn"
+                    onClick={() => {
+                      setPhone(DEMO_ACCOUNTS.user.display)
+                      setPassword(DEMO_ACCOUNTS.user.password)
+                      setError('')
+                    }}
+                  >
+                    Điền giúp tôi
+                  </button>
+                </div>
               )}
               <div className="r" style={{ marginTop: 28 }}>
                 <Link className="sm" to="/">← Về trang chủ</Link>

@@ -1,33 +1,42 @@
-// Chuyển từ SBF_User_Desktop_Lowfi.html (mục f0b) — F0b · Bắt đầu 2/4 — Hướng dẫn kết nối, quyền & phạm vi dữ liệu.
-// Dữ liệu hiện đang để cứng trong giao diện (đúng như wireframe). Khi nối BE, thay bằng dữ liệu từ src/services.
+import { useNavigate } from 'react-router-dom'
+import BrandMark from '../../components/BrandMark.jsx'
+import Steps from '../../components/Steps.jsx'
+import useUserData from '../../hooks/useUserData.js'
+
+// Bắt đầu 2/4 — Hướng dẫn kết nối. Bấm "Tôi đã kết nối xong" sẽ ghi trạng thái "đang chờ thông báo đầu tiên"
+// (mô phỏng). Khi nối BE: gọi API kiểm tra kết nối thật thay cho trạng thái giả này.
+const STEP2 = {
+  android: 'Vào Cài đặt và bật “Quyền truy cập thông báo” cho SBF. Hình minh hoạ bên dưới sẽ chỉ bạn từng bước trên Android.',
+  ios: 'Mở ứng dụng Phím tắt (Shortcuts), tạo một lối tắt tự động cho mỗi ứng dụng bạn chọn. Hình minh hoạ bên dưới sẽ chỉ bạn từng bước trên iPhone.',
+}
+
 export default function OnboardingConnect() {
+  const navigate = useNavigate()
+  const [profile, setProfile] = useUserData('profile')
+  const [, setConnection] = useUserData('connection')
+  const device = profile.device || 'android'
+
+  function done() {
+    setConnection({
+      status: 'waiting',
+      startedAt: Date.now(),
+      apps: [{ id: 'a1', name: 'Ứng dụng thanh toán 1', ok: true, last: null }],
+    })
+    navigate('/user/bat-dau/3')
+  }
+
   return (
     <>
       <div className="ptop">
-        <span className="brand" style={{ fontSize: '30px' }}>SBF.</span>
-        <span className="sm mut">Quay lại</span>
+        <BrandMark />
+        <button type="button" className="linkbtn" onClick={() => navigate('/user/bat-dau/1')}>Quay lại</button>
       </div>
       <div className="main">
-        <div className="steps">
-          <b>1</b>
-          {' '}Giới thiệu{' '}
-          <span>—</span>
-          {' '}
-          <b className="on">2</b>
-          {' '}Kết nối{' '}
-          <span>—</span>
-          {' '}
-          <b>3</b>
-          {' '}Về bạn{' '}
-          <span>—</span>
-          {' '}
-          <b>4</b>
-          {' '}Mục tiêu
-        </div>
+        <Steps current={2} />
         <h2>Kết nối ứng dụng của bạn</h2>
         <div className="seg" style={{ maxWidth: '320px' }}>
-          <span className="on">Android</span>
-          <span>iOS</span>
+          <button type="button" className={device === 'android' ? 'on' : ''} onClick={() => setProfile({ ...profile, device: 'android' })}>Android</button>
+          <button type="button" className={device === 'ios' ? 'on' : ''} onClick={() => setProfile({ ...profile, device: 'ios' })}>iOS</button>
         </div>
         <div className="g g21">
           <div className="card col" style={{ gap: '0' }}>
@@ -42,9 +51,9 @@ export default function OnboardingConnect() {
             <div className="stp">
               <div className="stn">2</div>
               <div className="stb">
-                <h4>Cho phép SBF đọc thông báo</h4>
-                <p className="sm mut">Vào Cài đặt và bật “Quyền truy cập thông báo” cho SBF. Hình minh hoạ bên dưới sẽ chỉ bạn từng bước trên Android.</p>
-                <div className="ph" style={{ height: '110px', marginTop: '10px' }}>Ảnh/GIF hướng dẫn bật quyền (Android)</div>
+                <h4>{device === 'android' ? 'Cho phép SBF đọc thông báo' : 'Cài lối tắt cho SBF'}</h4>
+                <p className="sm mut">{STEP2[device]}</p>
+                <div className="ph" style={{ height: '110px', marginTop: '10px' }}>Ảnh/GIF hướng dẫn ({device === 'android' ? 'Android' : 'iPhone'})</div>
               </div>
             </div>
             <div className="stp">
@@ -79,8 +88,8 @@ export default function OnboardingConnect() {
           </div>
         </div>
         <div className="rs">
-          <span className="btn">Tôi đã kết nối xong</span>
-          <span className="btn s">Để sau</span>
+          <button type="button" className="btn" onClick={done}>Tôi đã kết nối xong</button>
+          <button type="button" className="btn s" onClick={() => navigate('/user/bat-dau/3')}>Để sau</button>
         </div>
       </div>
     </>

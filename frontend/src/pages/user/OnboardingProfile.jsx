@@ -1,29 +1,27 @@
-// Chuyển từ SBF_User_Desktop_Lowfi.html (mục f0p) — F0c · Bắt đầu 3/4 — Về bạn (tuỳ chọn).
-// Dữ liệu hiện đang để cứng trong giao diện (đúng như wireframe). Khi nối BE, thay bằng dữ liệu từ src/services.
+import { useNavigate } from 'react-router-dom'
+import BrandMark from '../../components/BrandMark.jsx'
+import Steps from '../../components/Steps.jsx'
+import useUserData from '../../hooks/useUserData.js'
+import { ADDRESSES, AGES, STATUSES, TONES, voice } from '../../utils/voice.js'
+
+// Bắt đầu 3/4 — "Về bạn". Mọi lựa chọn được lưu ngay vào hồ sơ, và khung "Xem thử" đổi theo.
+// Hồ sơ chỉ đổi cách SBF diễn đạt; riêng "tone" khớp tham số tone=neutral|warm|concise của API báo cáo (BE).
 export default function OnboardingProfile() {
+  const navigate = useNavigate()
+  const [profile, setProfile] = useUserData('profile')
+  const set = (patch) => setProfile({ ...profile, ...patch })
+  const v = voice(profile)
+  const pv = v.preview()
+  const next = () => navigate('/user/bat-dau/4')
+
   return (
     <>
       <div className="ptop">
-        <span className="brand" style={{ fontSize: '30px' }}>SBF.</span>
-        <span className="sm mut">Bỏ qua</span>
+        <BrandMark />
+        <button type="button" className="linkbtn" onClick={next}>Bỏ qua</button>
       </div>
       <div className="main">
-        <div className="steps">
-          <b>1</b>
-          {' '}Giới thiệu{' '}
-          <span>—</span>
-          {' '}
-          <b>2</b>
-          {' '}Kết nối{' '}
-          <span>—</span>
-          {' '}
-          <b className="on">3</b>
-          {' '}Về bạn{' '}
-          <span>—</span>
-          {' '}
-          <b>4</b>
-          {' '}Mục tiêu
-        </div>
+        <Steps current={3} />
         <div className="r">
           <div>
             <h2>Cho SBF biết đôi chút về bạn</h2>
@@ -34,66 +32,54 @@ export default function OnboardingProfile() {
         <div className="g g21" style={{ alignItems: 'start' }}>
           <div className="card col" style={{ gap: '18px' }}>
             <div>
-              <label className="l">Bạn muốn SBF gọi bạn là gì?</label>
-              <div className="in e">An</div>
+              <label className="l" htmlFor="nick">Bạn muốn SBF gọi bạn là gì?</label>
+              <div className="in e">
+                <input id="nick" value={profile.nickname} maxLength={30} placeholder="Ví dụ: An" onChange={(e) => set({ nickname: e.target.value })} />
+              </div>
             </div>
             <div>
               <label className="l">SBF nên xưng hô thế nào?</label>
               <div className="rs">
-                <span className="chip k">Mình – bạn</span>
-                <span className="chip">Em – anh/chị</span>
-                <span className="chip">Tôi – bạn</span>
+                {ADDRESSES.map((a) => (
+                  <button key={a.id} type="button" className={`chip${profile.address === a.id ? ' k' : ''}`} onClick={() => set({ address: a.id })}>{a.id}</button>
+                ))}
               </div>
             </div>
             <div>
               <label className="l">Bạn thuộc nhóm tuổi nào?</label>
               <div className="rs">
-                <span className="chip">Từ 18 đến 24</span>
-                <span className="chip k">Từ 25 đến 34</span>
-                <span className="chip">Từ 35 đến 44</span>
-                <span className="chip">Từ 45 trở lên</span>
+                {AGES.map((a) => (
+                  <button key={a} type="button" className={`chip${profile.age === a ? ' k' : ''}`} onClick={() => set({ age: profile.age === a ? null : a })}>{a}</button>
+                ))}
               </div>
             </div>
             <div>
               <label className="l">Hiện tại bạn đang là</label>
               <div className="rs">
-                <span className="chip">Sinh viên</span>
-                <span className="chip k">Đi làm</span>
-                <span className="chip">Làm tự do</span>
-                <span className="chip">Kinh doanh</span>
-                <span className="chip">Khác</span>
+                {STATUSES.map((s) => (
+                  <button key={s} type="button" className={`chip${profile.status === s ? ' k' : ''}`} onClick={() => set({ status: profile.status === s ? null : s })}>{s}</button>
+                ))}
               </div>
             </div>
             <div>
               <label className="l">SBF nên nói chuyện thế nào?</label>
               <div className="g g3" style={{ gap: '12px' }}>
-                <div className="opt sel">
-                  <div>
-                    <h4>Thân mật, vui vẻ</h4>
-                  </div>
-                </div>
-                <div className="opt">
-                  <div>
-                    <h4>Nhẹ nhàng, tinh tế</h4>
-                  </div>
-                </div>
-                <div className="opt">
-                  <div>
-                    <h4>Ngắn gọn, đi thẳng vào số liệu</h4>
-                  </div>
-                </div>
+                {TONES.map((t) => (
+                  <button key={t.id} type="button" className={`opt${profile.tone === t.id ? ' sel' : ''}`} aria-pressed={profile.tone === t.id} onClick={() => set({ tone: t.id })}>
+                    <div><h4>{t.label}</h4></div>
+                  </button>
+                ))}
               </div>
             </div>
             <div className="rs">
-              <span className="btn">Tiếp tục</span>
-              <span className="btn t">Bỏ qua</span>
+              <button type="button" className="btn" onClick={next}>Tiếp tục</button>
+              <button type="button" className="btn t" onClick={next}>Bỏ qua</button>
             </div>
           </div>
           <div className="card f col">
             <span className="eb">Xem thử</span>
             <div className="mood down">
-              <span className="lead">An ơi,</span>
-              {' '}Học phí có thể chậm khoảng từ 10 đến 15 ngày. Đừng lo, mình có vài cách giúp bạn.
+              {pv.lead && <span className="lead">{pv.lead}</span>} {pv.text}
             </div>
             <p className="sm mut">Phong cách này chỉ thay đổi cách SBF diễn đạt. Số liệu của bạn vẫn giữ nguyên.</p>
           </div>
