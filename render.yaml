@@ -20,7 +20,7 @@ services:
       - key: FINPATH_ML_ENABLED
         value: "true"
       - key: FINPATH_SEED_DEMO
-        value: "true"
+        value: "false"
       - key: FINPATH_AUTH_SECRET
         generateValue: true
       - key: FINPATH_USER_IDENTIFIER
