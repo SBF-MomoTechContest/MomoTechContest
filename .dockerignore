@@ -7,7 +7,9 @@ frontend/dist
 backend/data
 ml/data
 ml/artifacts
-deploy/model_artifacts
+deploy/model_artifacts/*
+!deploy/model_artifacts/behavior.joblib
+!deploy/model_artifacts/forecast.joblib
 **/__pycache__
 **/.pytest_cache
 **/*.pyc
