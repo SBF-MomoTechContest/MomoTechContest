@@ -46,6 +46,9 @@ def ensure_models() -> None:
 
 
 def seed_contest_data() -> None:
+    # Startup seeding is intentionally opt-in for production deployments.
+    if os.environ.get("FINPATH_ALLOW_STARTUP_SEED", "").lower() != "true":
+        return
     if os.environ.get("FINPATH_SEED_DEMO", "").lower() != "true":
         return
     database_url = os.environ.get("FINPATH_DATABASE_URL")
