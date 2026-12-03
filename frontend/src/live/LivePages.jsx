@@ -167,7 +167,7 @@ export function UserSettings() {
   return <div className="col" style={{ gap: 18 }}><h2>Cài đặt</h2><div className="card"><h3>Dữ liệu cá nhân</h3><p>Tài khoản: {getSession()?.name}. Bản thi lưu giao dịch chuẩn hoá và một mục tiêu; không lưu OTP hay mật khẩu ngân hàng.</p><button className="btn s" onClick={erase}>Xoá dữ liệu của tôi</button>{message && <p role="status">{message}</p>}</div></div>
 }
 
-const METRIC_LABELS = { impact_score: 'Mức tác động', anomaly_level: 'Mức bất thường', recovery_days: 'Thời gian phục hồi' }
+const METRIC_LABELS = { impact_score: 'Áp lực so với nhịp chi tiêu dự kiến', anomaly_level: 'Mức khác thường so với thói quen', recovery_days: 'Thời gian phục hồi' }
 const COHORT_LABELS = { all: 'tất cả người dùng', large_spend: 'khoản chi lớn', has_goal: 'người có mục tiêu', no_goal: 'người chưa có mục tiêu' }
 const BLOCK_LABELS = { distribution: 'Phân bố', kpi: 'Chỉ số tổng hợp', cohort_bar: 'So sánh nhóm', time_series: 'Theo thời gian' }
 
@@ -177,7 +177,7 @@ function Snapshot({ data }) {
 
 export function AdminOverview() {
   const remote = useRemote(defaults)
-  return <div className="col" style={{ gap: 18 }}><div className="r"><h2>Dashboard mặc định</h2><Link className="btn" to="/admin/tao-dashboard">Tạo dashboard từ câu hỏi</Link></div><State loading={remote.loading} error={remote.error} />{remote.data?.map((item) => <div key={item.definition_id}><h3>{item.question || item.definition_id}</h3><Snapshot data={item} /></div>)}</div>
+  return <div className="col" style={{ gap: 18 }}><div className="r"><h2>Tổng quan phân tích</h2><Link className="btn" to="/admin/tao-dashboard">Tạo dashboard từ câu hỏi</Link></div><State loading={remote.loading} error={remote.error} />{remote.data?.map((item) => <Snapshot key={item.definition_id} data={item} />)}</div>
 }
 
 export function AdminAsk() {
@@ -186,7 +186,7 @@ export function AdminAsk() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   async function submit(event) { event.preventDefault(); setBusy(true); setError(''); try { const result = await draftDashboard(prompt); if (result.status !== 'draft') { setError(result.status === 'needs_clarification' ? 'Câu hỏi chưa rõ chỉ số. Hãy hỏi về mức tác động hoặc mức bất thường.' : 'Câu hỏi không được phép.'); return } sessionStorage.setItem('sbf_dashboard_draft', JSON.stringify(result)); navigate('/admin/tao-dashboard/xac-nhan') } catch (err) { setError(messageOf(err)) } finally { setBusy(false) } }
-  return <div className="col" style={{ gap: 18 }}><h2>Tạo dashboard</h2><form className="card col" onSubmit={submit} style={{ gap: 14 }}><label htmlFor="admin-question">Câu hỏi cần trả lời</label><textarea id="admin-question" className="in" style={{ minHeight: 130 }} value={prompt} maxLength="500" required onChange={(e) => setPrompt(e.target.value)} placeholder="Ví dụ: Mức tác động của khoản chi trong 90 ngày?" /><p className="sm mut">Chỉ hỗ trợ câu hỏi tổng hợp. Không nhập thông tin nhận dạng hoặc dữ liệu cá nhân.</p><button className="btn" disabled={busy}>{busy ? 'Đang phân tích…' : 'Tiếp tục'}</button>{error && <p role="alert">{error}</p>}</form></div>
+  return <div className="col" style={{ gap: 18 }}><h2>Tạo dashboard</h2><form className="card col" onSubmit={submit} style={{ gap: 14 }}><label htmlFor="admin-question">Câu hỏi cần trả lời</label><textarea id="admin-question" className="in" style={{ minHeight: 130 }} value={prompt} maxLength="500" required onChange={(e) => setPrompt(e.target.value)} placeholder="Ví dụ: Khoản chi gây áp lực lên nhịp chi tiêu dự kiến thế nào trong 90 ngày?" /><p className="sm mut">Chỉ hỗ trợ câu hỏi tổng hợp. Không nhập thông tin nhận dạng hoặc dữ liệu cá nhân.</p><button className="btn" disabled={busy}>{busy ? 'Đang phân tích…' : 'Tiếp tục'}</button>{error && <p role="alert">{error}</p>}</form></div>
 }
 
 export function AdminConfirm() {

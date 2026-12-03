@@ -1,6 +1,6 @@
 import './live.css'
 
-const NAMES = { low: 'Thấp', medium: 'Trung bình', high: 'Cao' }
+const NAMES = { low: 'Thấp', medium: 'Vừa', high: 'Cao' }
 const COLORS = { low: '#58b7a1', medium: '#edb65b', high: '#e17765' }
 const number = (value) => new Intl.NumberFormat('vi-VN').format(value)
 
@@ -24,7 +24,7 @@ function Distribution({ rows }) {
 }
 
 function Trend({ rows }) {
-  if (!rows?.length) return <p className="dash-muted">Chưa đủ người trong từng tháng để hiển thị xu hướng.</p>
+  if (!rows?.length) return <p className="dash-muted">Chưa có tháng nào đủ 50 người để hiển thị.</p>
   const max = Math.max(...rows.map((row) => row.events), 1)
   return <div className="dash-trend" role="img" aria-label={rows.map((row) => `${row.bucket}: ${row.events} báo cáo`).join(', ')}>
     {rows.map((row) => <div className="dash-trend-item" key={row.bucket}>
@@ -44,24 +44,29 @@ export default function DashboardCanvas({ data }) {
   const distribution = data.blocks?.find((block) => block.type === 'distribution')
   const kpi = data.blocks?.find((block) => block.type === 'kpi')
   const trend = data.blocks?.find((block) => block.type === 'time_series')
+  const metric = distribution?.metric || kpi?.metric || trend?.metric
+  const isImpact = metric === 'impact_score'
+  const isAnomaly = metric === 'anomaly_level'
   const rows = distribution?.data || []
   const eventTotal = rows.reduce((sum, row) => sum + row.events, 0)
-  const leader = [...rows].sort((a, b) => b.events - a.events)[0]
-  const leaderShare = leader && eventTotal ? Math.round(leader.events / eventTotal * 100) : 0
+  const high = rows.find((row) => row.bucket === 'high')
+  const highShare = eventTotal ? Math.round((high?.events || 0) / eventTotal * 100) : 0
+  const explanation = isImpact
+    ? 'Điểm áp lực so khoản chi với mức chi dự kiến trong 7, 14 và 30 ngày; không dựa trên số dư tài khoản.'
+    : isAnomaly ? 'Mức khác thường được so với lịch sử giao dịch đã quan sát của từng người.' : 'Ước tính từ mô hình cũ; không phải thời gian phục hồi đã quan sát.'
   return <section className="dash-canvas">
     <div className="dash-hero">
-      <div><span className="dash-overline">Góc nhìn tổng hợp · {data.filters?.period_days} ngày</span>
+      <div><span className="dash-overline">Kết quả chính</span>
         <h3>{data.question}</h3>
-        <p>{leader ? `Mức ${NAMES[leader.bucket]?.toLowerCase() || leader.bucket} chiếm ${leaderShare}% số báo cáo trong phạm vi phân tích.` : 'Dữ liệu tổng hợp đã sẵn sàng.'}</p>
-        <div className="dash-meta"><span>{demo ? 'Dữ liệu mô phỏng' : 'Dữ liệu hệ thống'}</span><span>Cập nhật {new Date(data.built_at).toLocaleString('vi-VN')}</span></div>
+        <p>{explanation}</p>
+        <div className="dash-meta"><span>{number(data.cohort_count)} người trong phạm vi</span>{kpi && <span>{isImpact ? 'Điểm áp lực trung bình' : kpi.data.label}: {kpi.data.value}{isImpact ? '/100' : kpi.unit}</span>}<span>{demo ? 'Dữ liệu mô phỏng' : 'Dữ liệu hệ thống'}</span></div>
       </div>
-      <div className="dash-hero-number"><strong>{number(data.cohort_count)}</strong><span>người trong phạm vi</span></div>
+      {distribution && (isImpact || isAnomaly) && <div className="dash-hero-number"><strong>{highShare}%</strong><span>{isImpact ? 'báo cáo khoản chi có áp lực cao' : 'báo cáo khoản chi khác thường mức cao'}</span></div>}
     </div>
     <div className="dash-grid">
-      {kpi && <article className="dash-panel dash-kpi"><span>Chỉ số chính</span><strong>{kpi.data.value}<small>{kpi.unit}</small></strong><h4>{kpi.data.label}</h4><p>Trung bình trên các báo cáo đủ điều kiện trong phạm vi đã chọn.</p></article>}
-      {distribution && <article className="dash-panel dash-dist"><div className="dash-panel-heading"><h4>Phân bố mức độ</h4><span>Theo báo cáo</span></div><Distribution rows={rows} /></article>}
-      {trend && <article className="dash-panel dash-trend-panel"><div className="dash-panel-heading"><h4>Nhịp báo cáo theo tháng</h4><span>Số báo cáo · nhóm đủ 50 người</span></div><Trend rows={trend.data} /></article>}
+      {distribution && <article className="dash-panel dash-dist"><div className="dash-panel-heading"><h4>{isImpact ? 'Các khoản chi gây áp lực ở mức nào?' : isAnomaly ? 'Các khoản chi khác thường ở mức nào?' : 'Thời gian phục hồi ước tính phân bố ra sao?'}</h4><span>Theo số báo cáo</span></div><Distribution rows={rows} /></article>}
+      {trend && <article className="dash-panel dash-trend-panel"><div className="dash-panel-heading"><h4>Số lần phân tích khoản chi theo tháng</h4><span>Tháng đủ 50 người</span></div><Trend rows={trend.data} /></article>}
     </div>
-    <p className="dash-footnote">{demo ? 'Số liệu mô phỏng để thử dashboard; không phản ánh người dùng thật. ' : ''}Mỗi nhóm hiển thị có ít nhất 50 người. Chỉ số được tính từ báo cáo đã ghi nhận, không phải số dư tài khoản.</p>
+    <p className="dash-footnote">{demo ? 'Số liệu mô phỏng để thử dashboard; không phản ánh người dùng thật. ' : ''}Tỷ trọng tính trên số báo cáo phân tích; một người có thể có nhiều báo cáo. Các nhóm hiển thị có ít nhất 50 người. Biểu đồ tháng thể hiện số báo cáo được tạo, không phải số cảnh báo đã gửi.</p>
   </section>
 }

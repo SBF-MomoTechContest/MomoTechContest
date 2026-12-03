@@ -86,7 +86,7 @@ def refresh_gold(store: SQLiteStore, definition_id: str, *, min_cohort: int = MI
         if definition is None:
             raise KeyError("dashboard not found")
         plan = validate_plan(json.loads(definition["plan_json"]))
-        display_question = canonical_question(plan) if definition["kind"] == "default" else plan["question"]
+        display_question = canonical_question(plan)
         metric = plan["metric"]
         if definition["template_id"] != TEMPLATES.get(metric) or definition["template_version"] != TEMPLATE_VERSION:
             raise UnsupportedGoldMetric("definition template needs migration")
@@ -99,9 +99,8 @@ def refresh_gold(store: SQLiteStore, definition_id: str, *, min_cohort: int = MI
             cached = json.loads(snapshot["payload_json"])
             if cached.get("data_origin") == dataset:
                 cached["question"] = display_question
-                if definition["kind"] == "default":
-                    for block in cached.get("blocks", []):
-                        block["question"] = display_question
+                for block in cached.get("blocks", []):
+                    block["question"] = display_question
                 return cached
         compiled = compile_query(metric, plan["cohort"], plan["period_days"], now, dataset=dataset)
         deadline = time.monotonic() + 2.0
@@ -126,7 +125,7 @@ def refresh_gold(store: SQLiteStore, definition_id: str, *, min_cohort: int = MI
                                   "events": row["event_count"]} for row in rows]}
         if scalar is not None:
             aggregates["kpi"] = {"value": round(scalar, 1), "label":
-                                 "Tác động trung bình" if metric == "impact_score" else "Trung bình thời gian phục hồi ước tính"}
+                                 "Điểm áp lực trung bình" if metric == "impact_score" else "Trung bình thời gian phục hồi ước tính"}
         aggregates["trend"] = [{"bucket": row["bucket"], "users": row["cohort_count"], "events": row["event_count"]}
                                for row in trend_rows if row["cohort_count"] >= min_cohort]
         payload = build_spec({**plan, "question": display_question}, aggregates, min_cohort)

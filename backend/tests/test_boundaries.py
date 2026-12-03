@@ -227,7 +227,9 @@ def test_dynamic_gold_snapshot_rebuilds_after_silver_change(tmp_path):
                                      has_goal=False, model_version="fake")
     impact = refresh_gold(store, "default-impact-v3")
     assert impact["status"] == "ready"
+    assert "nhịp chi tiêu dự kiến" in impact["question"]
     assert impact["blocks"][1]["data"]["value"] == 50.0
+    assert impact["blocks"][1]["unit"] == "/100"
     assert len(refresh_registered_gold(store)) == 3
     with store._connect() as db:
         assert db.execute("SELECT COUNT(*) FROM gold_snapshots").fetchone()[0] == 3

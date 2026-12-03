@@ -8,11 +8,11 @@ from urllib.request import Request, urlopen
 from .prompt_analysis import INTENT_METRICS, PromptAnalysis, RuleAnalyst, ANALYSIS_VERSION
 
 CATALOG = {
-    "impact_score": {"label": "Tác động của khoản chi", "unit": "%", "blocks": ["distribution", "kpi", "time_series"]},
+    "impact_score": {"label": "Áp lực khoản chi so với nhịp chi tiêu dự kiến", "unit": "/100", "blocks": ["distribution", "kpi", "time_series"]},
     "recovery_days": {"label": "Thời gian phục hồi", "unit": "ngày", "blocks": ["distribution", "kpi", "cohort_bar"]},
     "report_open_rate": {"label": "Tỷ lệ mở báo cáo", "unit": "%", "blocks": ["kpi", "time_series"]},
     "plan_adjustment_rate": {"label": "Tỷ lệ điều chỉnh kế hoạch", "unit": "%", "blocks": ["kpi", "time_series"]},
-    "anomaly_level": {"label": "Mức bất thường", "unit": "%", "blocks": ["distribution", "time_series"]},
+    "anomaly_level": {"label": "Mức khác thường so với thói quen chi tiêu", "unit": "%", "blocks": ["distribution", "time_series"]},
 }
 BLOCK_SPANS = {"kpi": (3, 3), "distribution": (6, 8), "time_series": (6, 8), "cohort_bar": (6, 12), "table": (6, 12)}
 PROMPT_VERSION = "semantic-query-planner-v4"
@@ -44,7 +44,7 @@ def canonical_question(plan: dict) -> str:
     metric, cohort, days = plan["metric"], plan["cohort"], plan["period_days"]
     if metric not in CATALOG or cohort not in ("all", "large_spend", "has_goal", "no_goal") or type(days) is not int:
         raise ValueError("invalid canonical question fields")
-    return f"{CATALOG[metric]['label']} - {COHORT_LABELS[cohort]} - {days} ngày"
+    return f"{CATALOG[metric]['label']} · {COHORT_LABELS[cohort]} · {days} ngày"
 
 
 class Planner(Protocol):
