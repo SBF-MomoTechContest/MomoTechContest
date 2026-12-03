@@ -1,0 +1,15 @@
+{
+  "bundle_version": "finpath-ml-v3",
+  "schema_version": "2.0",
+  "feature_version": "direction-history-v2",
+  "files": {
+    "behavior.joblib": {
+      "sha256": "6fd64b1daccbaf54273d3c0e781a1d30d3e930b674b33187978b45e1d28fdfdc",
+      "bytes": 2324572
+    },
+    "forecast.joblib": {
+      "sha256": "8956f10a94830d6ecdecbb799ff1d0e367382413611cbf9f0f8b73fa1ce7678b",
+      "bytes": 15396294
+    }
+  }
+}

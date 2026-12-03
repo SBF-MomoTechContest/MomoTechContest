@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import logo from '../../assets/sbf/logo.png'
 import { normalizeIdentifier } from '../../mocks/authMock.js'
 import { register } from '../../services/authService.js'
+import { USE_MOCK } from '../../config/env.js'
 
 // Đăng ký tài khoản người dùng. Chưa có bước xác minh (làm sau).
 // Đăng ký xong: vào luồng "Bắt đầu" (kết nối, về bạn, mục tiêu).
@@ -17,6 +18,10 @@ export default function Register() {
   const [agree, setAgree] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+
+  if (!USE_MOCK) {
+    return <div className="sbf-landing nodsg"><div className="frame" style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 24 }}><div className="fm" style={{ maxWidth: 520 }}><h1 style={{ fontSize: 36 }}>Bản thi dùng tài khoản được cấp</h1><p className="mut" style={{ margin: '18px 0 25px' }}>Đăng ký tự phục vụ chưa được hỗ trợ. Hãy dùng tài khoản thử nghiệm do nhóm dự án cấp để xem ứng dụng.</p><Link className="btn" to="/dang-nhap">Đến trang đăng nhập</Link></div></div></div>
+  }
 
   async function onSubmit(e) {
     e.preventDefault()

@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: sbf-finpath-api
+    runtime: docker
+    plan: 0.5c-512mb
+    region: singapore
+    branch: app-final
+    healthCheckPath: /api/health
+    disk:
+      name: finpath-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: FINPATH_DB_PATH
+        value: /data/finpath.db
+      - key: FINPATH_MODEL_DIR
+        value: /data/models
+      - key: FINPATH_MODEL_MANIFEST_PATH
+        value: /app/deploy/model-manifest.json
+      - key: FINPATH_ML_ENABLED
+        value: "true"
+      - key: FINPATH_SEED_DEMO
+        value: "true"
+      - key: FINPATH_AUTH_SECRET
+        generateValue: true
+      - key: FINPATH_USER_IDENTIFIER
+        sync: false
+      - key: FINPATH_USER_PASSWORD_HASH
+        sync: false
+      - key: FINPATH_ADMIN_IDENTIFIER
+        sync: false
+      - key: FINPATH_ADMIN_PASSWORD_HASH
+        sync: false
+      - key: FINPATH_CORS_ORIGINS
+        sync: false
+      - key: FINPATH_BEHAVIOR_MODEL_URL
+        sync: false
+      - key: FINPATH_FORECAST_MODEL_URL
+        sync: false

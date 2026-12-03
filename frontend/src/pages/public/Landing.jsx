@@ -6,8 +6,10 @@ import IMG2 from '../../assets/sbf/logo.png'
 import IMG3 from '../../assets/sbf/logo.png'
 import IMG4 from '../../assets/sbf/logo-full.png'
 import { IconPresent, IconTryFirst, IconUnderstand } from '../../components/Icons.jsx'
+import { USE_MOCK } from '../../config/env.js'
 
 export default function Landing() {
+  const startPath = USE_MOCK ? '/dang-ky' : '/dang-nhap'
   return (
     <div className="sbf-landing nodsg">
       <div className="frame">
@@ -27,7 +29,7 @@ export default function Landing() {
           </div>
           <div className="bd">
             <Link className="btn s" to="/dang-nhap">Đăng nhập</Link>
-            <Link className="btn" to="/dang-ky">Bắt đầu</Link>
+            <Link className="btn" to={startPath}>Bắt đầu</Link>
           </div>
         </div>
         <div className="hero">
@@ -36,7 +38,7 @@ export default function Landing() {
             <h1>Chuyện tiền bạc, có bạn cùng lo.</h1>
             <p className="lead">SBF giúp bạn ghi lại giao dịch, thử khoản chi hoặc thu dự kiến và xem báo cáo dựa trên lịch sử đã có.</p>
             <div className="rs">
-              <Link className="btn lg" to="/dang-ky">Bắt đầu cùng SBF</Link>
+              <Link className="btn lg" to={startPath}>Bắt đầu cùng SBF</Link>
               <a className="btn s lg" href="#how">Xem cách hoạt động</a>
             </div>
             <div className="trust">
@@ -128,7 +130,7 @@ export default function Landing() {
             </div>
           </div>
           <div style={{ textAlign: 'center', marginTop: '40px' }}>
-            <Link className="btn lg" to="/dang-ky">Bắt đầu cùng SBF</Link>
+            <Link className="btn lg" to={startPath}>Bắt đầu cùng SBF</Link>
           </div>
         </div>
         <div className="sec" id="privacy">
@@ -205,7 +207,7 @@ export default function Landing() {
             <h2>Sẵn sàng có bạn cùng lo chuyện tiền bạc?</h2>
             <p>Bắt đầu cùng SBF và để chú mèo ngồi cạnh bạn.</p>
           </div>
-          <Link className="btn cream lg" to="/dang-ky">Bắt đầu cùng SBF</Link>
+          <Link className="btn cream lg" to={startPath}>Bắt đầu cùng SBF</Link>
         </div>
         <div className="ft">
           <div className="cols">

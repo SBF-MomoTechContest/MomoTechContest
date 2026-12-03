@@ -106,11 +106,11 @@ export default function LoginUser() {
               <button type="submit" className="btn lg w" disabled={loading}>
                 {loading ? 'Đang đăng nhập…' : 'Đăng nhập'}
               </button>
-              <div className="div">hoặc</div>
+              {USE_MOCK && <><div className="div">hoặc</div>
               <p className="sm" style={{ textAlign: 'center' }}>
                 Chưa có tài khoản?{' '}
                 <Link to="/dang-ky" style={{ textDecoration: 'underline', fontWeight: 500 }}>Đăng ký</Link>
-              </p>
+              </p></>}
               <div className="note">SBF không bao giờ hỏi mật khẩu hay mã OTP ngân hàng của bạn.</div>
               {USE_MOCK && (
                 <div className="note demo">

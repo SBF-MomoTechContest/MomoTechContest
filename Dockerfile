@@ -11,13 +11,15 @@ WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 && rm -rf /var/lib/apt/lists/*
 COPY backend/pyproject.toml backend/pyproject.toml
 COPY backend/finpath backend/finpath
+COPY backend/scripts backend/scripts
 COPY ml/pyproject.toml ml/pyproject.toml
 COPY ml/src ml/src
 RUN pip install --no-cache-dir 'numpy>=1.26,<3' 'pandas>=2.1,<3' 'scikit-learn>=1.4,<2' 'joblib>=1.3,<2' 'lightgbm>=4.3,<5' && \
     pip install --no-cache-dir -e ./ml --no-deps && \
     pip install --no-cache-dir -e ./backend
 COPY --from=web /app/frontend/dist /app/frontend/dist
+COPY deploy/bootstrap.py deploy/model-manifest.json /app/deploy/
 RUN mkdir -p /data /app/models && useradd --create-home --uid 10001 finpath && chown -R finpath:finpath /data
 USER finpath
 EXPOSE 8080
-CMD ["uvicorn", "finpath.serve:app", "--host", "0.0.0.0", "--port", "8080", "--workers", "1"]
+CMD ["python", "/app/deploy/bootstrap.py"]

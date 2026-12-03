@@ -1,0 +1,13 @@
+[build]
+  base = "frontend"
+  command = "node ../deploy/check_netlify_env.mjs && npm ci --no-audit --no-fund && npm run build"
+  publish = "dist"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[build.environment]
+  VITE_USE_MOCK = "false"
+  VITE_REQUIRE_LOGIN = "true"

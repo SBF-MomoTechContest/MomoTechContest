@@ -6,6 +6,7 @@ from typing import Literal
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic import ValidationError
 
@@ -23,6 +24,12 @@ from .medallion import UnsupportedGoldMetric, ensure_default_definitions, refres
 
 load_local_env()
 app = FastAPI(title="FinPath API", version="0.1.0")
+allowed_origins = [origin.strip() for origin in os.getenv("FINPATH_CORS_ORIGINS", "").split(",") if origin.strip()]
+if allowed_origins:
+    if any(not origin.startswith("https://") or "*" in origin or "/" in origin[8:] for origin in allowed_origins):
+        raise RuntimeError("FINPATH_CORS_ORIGINS must contain exact HTTPS origins")
+    app.add_middleware(CORSMiddleware, allow_origins=allowed_origins, allow_methods=["GET", "POST", "PUT", "DELETE"],
+                       allow_headers=["Authorization", "Content-Type"], allow_credentials=False)
 store = SQLiteStore(os.getenv("FINPATH_DB_PATH", str(Path(__file__).resolve().parent.parent / "data" / "finpath.db")))
 ensure_default_definitions(store)
 model_client = configured_model_client()
