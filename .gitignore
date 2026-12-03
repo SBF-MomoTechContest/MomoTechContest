@@ -218,9 +218,18 @@ tempCodeRunnerFile.py
 # PyPI configuration file
 .pypirc
 
-# Generated deployment model bundle (never commit joblib or checksum manifest).
+# Pinned contest-demo bundle. Keep only the verified serving files in Git.
 deploy/model_artifacts/*
 !deploy/model_artifacts/.gitkeep
+!deploy/model_artifacts/behavior.joblib
+!deploy/model_artifacts/forecast.joblib
+!deploy/model_artifacts/manifest.json
+
+# Local pytest scratch directories can inherit restrictive Windows ACLs.
+backend/.pytest_run*/
+backend/pytest-cache-files-*/
+backend/.test_tmp*/
+ml/pytest-cache-files-*/
 
 # Marimo
 marimo/_static/

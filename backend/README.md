@@ -16,7 +16,7 @@ cd ../backend
 py -m uvicorn finpath.serve:app --host 127.0.0.1 --port 8080
 ```
 
-`setup_local.py` tạo hai tài khoản thử nghiệm trong `.env` bị Git ignore và in mật khẩu một lần. Model cần hai artifact tại `ml/artifacts/v1_behavior_direction/final_conformal_bundle.joblib` và `ml/artifacts/v2_forecast/forecast_bundle.joblib`. Chạy `py ml/scripts/export_deploy_artifacts.py --output deploy/model_artifacts` để tạo bundle có manifest checksum cho container.
+`setup_local.py` tạo hai tài khoản thử nghiệm trong `.env` bị Git ignore và in mật khẩu một lần. Nhánh `deploy` đã ghim bundle serving tại `deploy/model_artifacts/` cùng manifest checksum. Khi train lại, chạy `py ml/scripts/export_deploy_artifacts.py --output deploy/model_artifacts`, xác minh checksum và commit đồng thời hai model cùng manifest.
 
 FE dev: `npm run dev -- --host 127.0.0.1` trong `frontend/`, backend: `py -m uvicorn finpath.api:app --host 127.0.0.1 --port 8000` trong `backend/`. Vite proxy `/api` tới backend. Bản build production dùng `finpath.serve:app` ở cổng 8080 và `/api/health`.
 

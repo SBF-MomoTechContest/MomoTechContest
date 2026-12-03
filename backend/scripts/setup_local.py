@@ -17,6 +17,8 @@ updates = {
     "VITE_REQUIRE_LOGIN": "true",
     "BACKEND_URL": "http://localhost:8000",
     "FINPATH_ML_ENABLED": "true",
+    "FINPATH_MODEL_DIR": "deploy/model_artifacts",
+    "FINPATH_MODEL_MANIFEST_PATH": "deploy/model_artifacts/manifest.json",
     "FINPATH_AUTH_SECRET": secrets.token_urlsafe(48),
     "FINPATH_USER_IDENTIFIER": "0900000000",
     "FINPATH_ADMIN_IDENTIFIER": "admin@contest.local",

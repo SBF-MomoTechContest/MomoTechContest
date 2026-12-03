@@ -127,16 +127,26 @@ def configured_model_client():
     if os.getenv("FINPATH_ML_ENABLED", "0").strip().lower() not in {"1", "true", "yes"}:
         return UnconfiguredModelClient()
     repository = Path(__file__).resolve().parents[2]
+    def repository_path(value: str | Path) -> Path:
+        path = Path(value)
+        return path if path.is_absolute() else repository / path
+
     model_dir = os.getenv("FINPATH_MODEL_DIR")
-    default_behavior = Path(model_dir) / "behavior.joblib" if model_dir else repository / "ml" / "artifacts" / "v1_behavior_direction" / "final_conformal_bundle.joblib"
-    default_forecast = Path(model_dir) / "forecast.joblib" if model_dir else repository / "ml" / "artifacts" / "v2_forecast" / "forecast_bundle.joblib"
-    behavior = Path(
+    if model_dir:
+        serving_dir = repository_path(model_dir)
+    elif (repository / "deploy" / "model_artifacts" / "manifest.json").is_file():
+        serving_dir = repository / "deploy" / "model_artifacts"
+    else:
+        serving_dir = None
+    default_behavior = serving_dir / "behavior.joblib" if serving_dir else repository / "ml" / "artifacts" / "v1_behavior_direction" / "final_conformal_bundle.joblib"
+    default_forecast = serving_dir / "forecast.joblib" if serving_dir else repository / "ml" / "artifacts" / "v2_forecast" / "forecast_bundle.joblib"
+    behavior = repository_path(
         os.getenv(
             "FINPATH_BEHAVIOR_MODEL_PATH",
             default_behavior,
         )
     )
-    forecast = Path(
+    forecast = repository_path(
         os.getenv(
             "FINPATH_FORECAST_MODEL_PATH",
             default_forecast,
@@ -146,8 +156,11 @@ def configured_model_client():
     if missing:
         raise RuntimeError("Missing FinPath ML artifacts: " + ", ".join(missing))
     manifest_path = os.getenv("FINPATH_MODEL_MANIFEST_PATH")
+    if not manifest_path and serving_dir:
+        candidate_manifest = serving_dir / "manifest.json"
+        manifest_path = str(candidate_manifest) if candidate_manifest.is_file() else None
     if manifest_path:
-        manifest = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+        manifest = json.loads(repository_path(manifest_path).read_text(encoding="utf-8"))
         for name, path in (("behavior.joblib", behavior), ("forecast.joblib", forecast)):
             expected = manifest.get("files", {}).get(name, {}).get("sha256")
             if not isinstance(expected, str) or len(expected) != 64:

@@ -7,7 +7,6 @@ frontend/dist
 backend/data
 ml/data
 ml/artifacts
-deploy/model_artifacts
 **/__pycache__
 **/.pytest_cache
 **/*.pyc

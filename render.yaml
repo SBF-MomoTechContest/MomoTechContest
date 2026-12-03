@@ -4,7 +4,7 @@ services:
     runtime: docker
     plan: free
     region: singapore
-    branch: app-final
+    branch: deploy
     healthCheckPath: /api/health
     envVars:
       - key: FINPATH_DATABASE_URL
@@ -14,9 +14,9 @@ services:
       - key: FINPATH_DB_PATH
         value: /data/finpath.db
       - key: FINPATH_MODEL_DIR
-        value: /data/models
+        value: /app/models
       - key: FINPATH_MODEL_MANIFEST_PATH
-        value: /app/deploy/model-manifest.json
+        value: /app/models/manifest.json
       - key: FINPATH_ML_ENABLED
         value: "true"
       - key: FINPATH_SEED_DEMO
@@ -32,8 +32,4 @@ services:
       - key: FINPATH_ADMIN_PASSWORD_HASH
         sync: false
       - key: FINPATH_CORS_ORIGINS
-        sync: false
-      - key: FINPATH_BEHAVIOR_MODEL_URL
-        sync: false
-      - key: FINPATH_FORECAST_MODEL_URL
         sync: false

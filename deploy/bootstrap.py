@@ -18,7 +18,7 @@ def sha256(path: Path) -> str:
 
 def ensure_models() -> None:
     directory = Path(os.environ.get("FINPATH_MODEL_DIR", "/app/models"))
-    manifest_path = Path(os.environ.get("FINPATH_MODEL_MANIFEST_PATH", "/app/deploy/model-manifest.json"))
+    manifest_path = Path(os.environ.get("FINPATH_MODEL_MANIFEST_PATH", "/app/models/manifest.json"))
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     directory.mkdir(parents=True, exist_ok=True)
     for filename, key in (("behavior.joblib", "FINPATH_BEHAVIOR_MODEL_URL"),

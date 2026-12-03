@@ -16,8 +16,8 @@ from fastapi.testclient import TestClient
 
 
 REPOSITORY = Path(__file__).resolve().parents[2]
-BEHAVIOR = REPOSITORY / "ml/artifacts/v1_behavior_direction/final_conformal_bundle.joblib"
-FORECAST = REPOSITORY / "ml/artifacts/v2_forecast/forecast_bundle.joblib"
+BEHAVIOR = REPOSITORY / "deploy/model_artifacts/behavior.joblib"
+FORECAST = REPOSITORY / "deploy/model_artifacts/forecast.joblib"
 
 
 @pytest.fixture(autouse=True)
