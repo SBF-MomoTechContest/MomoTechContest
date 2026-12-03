@@ -51,7 +51,9 @@ class ScenarioInput(BaseModel):
 
 
 class PromptInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     prompt: str = Field(min_length=5, max_length=500)
+    metric_choice: Literal["impact_score", "anomaly_level", "recovery_days"] | None = None
     owner_id: str = Field(default="demo-admin", min_length=1, max_length=80)
 
 
@@ -170,7 +172,7 @@ def draft(data: PromptInput, identity: Identity = Depends(current_identity)):
     require_admin(identity)
     data.owner_id = identity.sub
     try:
-        result = interpret_prompt(data.prompt, configured_planner(), configured_designer(), configured_analyst())
+        result = interpret_prompt(data.prompt, configured_planner(), configured_designer(), configured_analyst(), data.metric_choice)
     except (ValueError, KeyError) as exc:
         raise HTTPException(422, "dashboard plan could not be validated") from exc
     except (TimeoutError, OSError) as exc:

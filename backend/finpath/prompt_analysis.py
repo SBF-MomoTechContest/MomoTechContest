@@ -40,13 +40,14 @@ class Analyst(Protocol):
 class RuleAnalyst:
     def analyze(self, prompt: str) -> PromptAnalysis:
         words = prompt.lower()
-        intent = next((name for name, markers in {
-            "impact": ("tác động", "impact"),
-            "recovery": ("phục hồi", "recovery"),
+        matched = [name for name, markers in {
+            "impact": ("tác động", "impact", "áp lực", "gánh nặng", "nhịp chi", "sức ép"),
+            "recovery": ("phục hồi", "recovery", "bao lâu để cân đối"),
             "report_engagement": ("mở báo cáo", "open rate"),
             "plan_change": ("điều chỉnh kế hoạch", "adjustment"),
-            "unusual_spend": ("bất thường", "anomaly"),
-        }.items() if any(marker in words for marker in markers)), None)
+            "unusual_spend": ("bất thường", "khác thường", "khoản chi lạ", "anomaly", "lệch thói quen"),
+        }.items() if any(marker in words for marker in markers)]
+        intent = matched[0] if len(matched) == 1 else None
         cohort = ("large_spend" if any(marker in words for marker in ("chi lớn", "large spend"))
                   else "no_goal" if "không có mục tiêu" in words
                   else "has_goal" if "có mục tiêu" in words else "all")

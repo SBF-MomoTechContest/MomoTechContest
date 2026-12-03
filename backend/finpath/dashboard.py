@@ -8,11 +8,11 @@ from urllib.request import Request, urlopen
 from .prompt_analysis import INTENT_METRICS, PromptAnalysis, RuleAnalyst, ANALYSIS_VERSION
 
 CATALOG = {
-    "impact_score": {"label": "Áp lực khoản chi so với nhịp chi tiêu dự kiến", "unit": "/100", "blocks": ["distribution", "kpi", "time_series"]},
+    "impact_score": {"label": "Áp lực khoản chi so với nhịp chi tiêu dự kiến", "unit": "/100", "blocks": ["distribution", "kpi", "time_series", "cohort_bar"]},
     "recovery_days": {"label": "Thời gian phục hồi", "unit": "ngày", "blocks": ["distribution", "kpi", "cohort_bar"]},
     "report_open_rate": {"label": "Tỷ lệ mở báo cáo", "unit": "%", "blocks": ["kpi", "time_series"]},
     "plan_adjustment_rate": {"label": "Tỷ lệ điều chỉnh kế hoạch", "unit": "%", "blocks": ["kpi", "time_series"]},
-    "anomaly_level": {"label": "Mức khác thường so với thói quen chi tiêu", "unit": "%", "blocks": ["distribution", "time_series"]},
+    "anomaly_level": {"label": "Mức khác thường so với thói quen chi tiêu", "unit": "%", "blocks": ["distribution", "time_series", "cohort_bar"]},
 }
 BLOCK_SPANS = {"kpi": (3, 3), "distribution": (6, 8), "time_series": (6, 8), "cohort_bar": (6, 12), "table": (6, 12)}
 PROMPT_VERSION = "semantic-query-planner-v4"
@@ -65,13 +65,29 @@ def preflight_prompt(prompt: str) -> str | None:
     return None
 
 
-def interpret_prompt(prompt: str, planner: Planner, designer=None, analyst=None) -> dict:
+CLARIFICATION_OPTIONS = [
+    {"id": "impact_score", "label": "Áp lực khoản chi so với nhịp chi tiêu dự kiến"},
+    {"id": "anomaly_level", "label": "Mức khác thường so với thói quen chi tiêu"},
+    {"id": "recovery_days", "label": "Thời gian phục hồi ước tính (mô hình cũ)"},
+]
+CHOICE_INTENTS = {"impact_score": "impact", "anomaly_level": "unusual_spend", "recovery_days": "recovery"}
+
+
+def interpret_prompt(prompt: str, planner: Planner, designer=None, analyst=None, metric_choice: str | None = None) -> dict:
     rejected = preflight_prompt(prompt)
     if rejected:
         return {"status": "forbidden", "reason_code": rejected}
-    analysis = PromptAnalysis.model_validate((analyst or RuleAnalyst()).analyze(prompt))
+    if metric_choice is not None and metric_choice not in CHOICE_INTENTS:
+        raise ValueError("unsupported clarification choice")
+    analysis = PromptAnalysis.model_validate((analyst or RuleAnalyst()).analyze(prompt)) if metric_choice is None else RuleAnalyst().analyze(prompt)
+    if metric_choice is not None:
+        analysis = PromptAnalysis(status="ready", intent=CHOICE_INTENTS[metric_choice],
+                                  cohort_hint=analysis.cohort_hint, period_days=analysis.period_days)
     if analysis.status == "needs_clarification":
-        return {"status": "needs_clarification", "missing": "metric", "options": list(CATALOG)}
+        question = ("Hiện chưa có dữ liệu số cảnh báo đã gửi. Bạn muốn xem khía cạnh nào của khoản chi?"
+                    if "cảnh báo" in prompt.lower() else "Bạn muốn dashboard trả lời điều gì về các khoản chi?")
+        return {"status": "needs_clarification", "missing": "metric", "question": question,
+                "options": CLARIFICATION_OPTIONS}
     semantic_catalog = {metric: {"label": item["label"], "unit": item["unit"]}
                         for metric, item in CATALOG.items()}
     proposal = planner.plan(analysis, semantic_catalog)

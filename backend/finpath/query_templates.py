@@ -57,7 +57,8 @@ def compile_query(metric: str, cohort: str, period_days: int, now: datetime,
         rows_sql=(f"SELECT {item['bucket']} AS bucket, COUNT(DISTINCT user_id) AS cohort_count, "
                   f"COUNT(*) AS event_count FROM silver_reports WHERE {where} GROUP BY bucket ORDER BY bucket"),
         total_sql=f"SELECT COUNT(DISTINCT user_id) FROM silver_reports WHERE {where}",
-        parameters=(cutoff, *values, *(("demo-cohort-v1-%",) if dataset else ())),
+        parameters=(cutoff, *values, *(("demo-cohort-v3-%",) if dataset == "synthetic" else
+                                      ("demo-cohort-%",) if dataset == "live" else ())),
         scalar_sql=(f"SELECT AVG(recovery_days) FROM silver_reports WHERE {where}" if metric == "recovery_days"
                     else f"SELECT AVG(impact_score)*100 FROM silver_reports WHERE {where}" if metric == "impact_score"
                     else None),

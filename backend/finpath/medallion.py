@@ -97,7 +97,7 @@ def refresh_gold(store: SQLiteStore, definition_id: str, *, min_cohort: int = MI
         if (snapshot and snapshot["source_revision"] == revision and
                 now - datetime.fromisoformat(snapshot["built_at"]) < timedelta(hours=1)):
             cached = json.loads(snapshot["payload_json"])
-            if cached.get("data_origin") == dataset:
+            if cached.get("data_origin") == dataset and cached.get("insight_version") == "v2":
                 cached["question"] = display_question
                 for block in cached.get("blocks", []):
                     block["question"] = display_question
@@ -126,10 +126,14 @@ def refresh_gold(store: SQLiteStore, definition_id: str, *, min_cohort: int = MI
         if scalar is not None:
             aggregates["kpi"] = {"value": round(scalar, 1), "label":
                                  "Điểm áp lực trung bình" if metric == "impact_score" else "Trung bình thời gian phục hồi ước tính"}
+        first_month = (now - timedelta(days=plan["period_days"])).strftime("%Y-%m")
+        current_month = now.strftime("%Y-%m")
         aggregates["trend"] = [{"bucket": row["bucket"], "users": row["cohort_count"], "events": row["event_count"]}
-                               for row in trend_rows if row["cohort_count"] >= min_cohort]
+                               for row in trend_rows if row["cohort_count"] >= min_cohort
+                               and first_month < row["bucket"] < current_month]
         payload = build_spec({**plan, "question": display_question}, aggregates, min_cohort)
         payload.update({"definition_id": definition_id, "question": display_question, "data_origin": dataset,
+                        "insight_version": "v2",
                         "source_revision": revision,
                         "built_at": now.astimezone(timezone.utc).isoformat(), "template_id": definition["template_id"]})
         db.execute("""INSERT INTO gold_snapshots(definition_id,source_revision,built_at,payload_json)

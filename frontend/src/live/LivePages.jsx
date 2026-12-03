@@ -183,10 +183,21 @@ export function AdminOverview() {
 export function AdminAsk() {
   const navigate = useNavigate()
   const [prompt, setPrompt] = useState('')
+  const [clarification, setClarification] = useState(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  async function submit(event) { event.preventDefault(); setBusy(true); setError(''); try { const result = await draftDashboard(prompt); if (result.status !== 'draft') { setError(result.status === 'needs_clarification' ? 'Câu hỏi chưa rõ chỉ số. Hãy hỏi về mức tác động hoặc mức bất thường.' : 'Câu hỏi không được phép.'); return } sessionStorage.setItem('sbf_dashboard_draft', JSON.stringify(result)); navigate('/admin/tao-dashboard/xac-nhan') } catch (err) { setError(messageOf(err)) } finally { setBusy(false) } }
-  return <div className="col" style={{ gap: 18 }}><h2>Tạo dashboard</h2><form className="card col" onSubmit={submit} style={{ gap: 14 }}><label htmlFor="admin-question">Câu hỏi cần trả lời</label><textarea id="admin-question" className="in" style={{ minHeight: 130 }} value={prompt} maxLength="500" required onChange={(e) => setPrompt(e.target.value)} placeholder="Ví dụ: Khoản chi gây áp lực lên nhịp chi tiêu dự kiến thế nào trong 90 ngày?" /><p className="sm mut">Chỉ hỗ trợ câu hỏi tổng hợp. Không nhập thông tin nhận dạng hoặc dữ liệu cá nhân.</p><button className="btn" disabled={busy}>{busy ? 'Đang phân tích…' : 'Tiếp tục'}</button>{error && <p role="alert">{error}</p>}</form></div>
+  async function requestDraft(choice = null) {
+    setBusy(true); setError('')
+    try {
+      const result = await draftDashboard(prompt, choice)
+      if (result.status === 'needs_clarification') { setClarification(result); return }
+      if (result.status !== 'draft') { setError('Câu hỏi có thông tin nhạy cảm hoặc yêu cầu không được hỗ trợ. Hãy viết lại ở mức tổng hợp.'); return }
+      setClarification(null)
+      sessionStorage.setItem('sbf_dashboard_draft', JSON.stringify(result))
+      navigate('/admin/tao-dashboard/xac-nhan')
+    } catch (err) { setError(messageOf(err)) } finally { setBusy(false) }
+  }
+  return <div className="col" style={{ gap: 18 }}><h2>Tạo dashboard</h2><form className="card col" onSubmit={(event) => { event.preventDefault(); requestDraft() }} style={{ gap: 14 }}><label htmlFor="admin-question">Bạn muốn hiểu điều gì từ dữ liệu?</label><textarea id="admin-question" className="in" style={{ minHeight: 130 }} value={prompt} maxLength="500" required onChange={(e) => { setPrompt(e.target.value); setClarification(null) }} placeholder="Ví dụ: Gần đây khoản chi nào đáng chú ý hơn, và ở nhóm nào?" /><p className="sm mut">Hãy hỏi ở mức tổng hợp, không nhập tên, số điện thoại hoặc dữ liệu cá nhân.</p><button className="btn" disabled={busy}>{busy ? 'Đang phân tích…' : 'Tiếp tục'}</button>{error && <p role="alert">{error}</p>}</form>{clarification && <div className="card col" style={{ gap: 12 }} role="group" aria-label="Làm rõ câu hỏi"><h3>{clarification.question}</h3><p>Chọn cách hiểu phù hợp; SBF sẽ trình bày lại để bạn xác nhận trước khi dựng dashboard.</p><div className="rs" style={{ flexWrap: 'wrap', gap: 10 }}>{clarification.options?.map((option) => <button key={option.id} type="button" className="btn s" disabled={busy} onClick={() => requestDraft(option.id)}>{option.label}</button>)}</div></div>}</div>
 }
 
 export function AdminConfirm() {

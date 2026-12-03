@@ -13,6 +13,11 @@ from finpath.store import SQLiteStore  # noqa: E402
 
 DEFAULT_DB = Path(__file__).resolve().parents[1] / "data" / "finpath.db"
 LEVELS = {"low": (0.16, 18), "medium": (0.49, 45), "high": (0.82, 72)}
+EXTRA_USERS = {
+    "low": ((0, 5), (0, 5)),
+    "medium": ((10, 35), (20, 35)),
+    "high": ((25, 70), (35, 70)),
+}
 
 
 def seed(store: SQLiteStore, as_of: date, per_cell: int = 60) -> dict:
@@ -22,19 +27,24 @@ def seed(store: SQLiteStore, as_of: date, per_cell: int = 60) -> dict:
     for level, (score, recovery_days) in LEVELS.items():
         for has_goal in (False, True):
             for large_spend in (False, True):
-                for index in range(per_cell):
+                cell_size = per_cell + EXTRA_USERS[level][int(has_goal)][int(large_spend)]
+                for index in range(cell_size):
                     key = f"{level}-{int(has_goal)}-{int(large_spend)}-{index:03d}"
-                    day = as_of - timedelta(days=1 + index % 75)
+                    span = 50 if level == "high" else 70 if level == "medium" else 85
+                    day = as_of - timedelta(days=1 + (index * 17 + int(has_goal) * 7 + int(large_spend) * 11) % span)
                     occurred_at = datetime.combine(day, time(13, index % 60), tzinfo=timezone.utc)
+                    variation = ((index * 37 + int(has_goal) * 5 + int(large_spend) * 9) % 17) - 8
+                    amount = (3_250_000 + (index * 41_000) % 1_650_000 if large_spend
+                              else 420_000 + (index * 29_000) % 1_850_000)
                     inserted += publish_silver_report(
-                        store, report_id=f"demo-cohort-v1:{key}", user_id=f"demo-cohort-v1-{key}",
-                        occurred_at=occurred_at, amount=3_500_000 if large_spend else 650_000,
-                        recovery_days=recovery_days, anomaly_level=level, has_goal=has_goal,
-                        model_version="synthetic-admin-v1", impact_score=score,
+                        store, report_id=f"demo-cohort-v3:{key}", user_id=f"demo-cohort-v3-{key}",
+                        occurred_at=occurred_at, amount=amount,
+                        recovery_days=recovery_days + variation, anomaly_level=level, has_goal=has_goal,
+                        model_version="synthetic-admin-v3", impact_score=round(score + variation / 100, 3),
                     )
     with store._connect() as db:
         db.execute("UPDATE medallion_state SET admin_demo_mode=1 WHERE id=1")
-        total = db.execute("SELECT COUNT(*) FROM silver_reports WHERE user_id LIKE 'demo-cohort-v1-%'").fetchone()[0]
+        total = db.execute("SELECT COUNT(*) FROM silver_reports WHERE user_id LIKE 'demo-cohort-v3-%'").fetchone()[0]
     return {"inserted": inserted, "synthetic_users": total, "mode": "demo"}
 
 

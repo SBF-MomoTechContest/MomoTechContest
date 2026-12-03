@@ -17,7 +17,7 @@ export async function deleteMyData() { await apiClient.delete(`${userPath()}/dat
 export async function getReport(id) { return (await apiClient.get(`${userPath()}/transactions/${encodeURIComponent(id)}/report`)).data }
 export async function evaluate(data) { return (await apiClient.post(`${userPath()}/scenarios/evaluate`, data)).data }
 export async function defaults() { return (await apiClient.get('/v1/demo/admin/dashboards/default')).data }
-export async function draftDashboard(prompt) { return (await apiClient.post('/v1/demo/admin/dashboard/drafts', { prompt })).data }
+export async function draftDashboard(prompt, metricChoice = null) { return (await apiClient.post('/v1/demo/admin/dashboard/drafts', { prompt, metric_choice: metricChoice })).data }
 export async function confirmDashboard(draft) {
   const plan = Object.fromEntries(['question', 'metric', 'cohort', 'period_days', 'comparison', 'blocks'].map((key) => [key, draft[key]]))
   return (await apiClient.post('/v1/demo/admin/dashboard/confirm', { draft_id: draft.draft_id, plan })).data

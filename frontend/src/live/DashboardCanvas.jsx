@@ -24,7 +24,7 @@ function Distribution({ rows }) {
 }
 
 function Trend({ rows }) {
-  if (!rows?.length) return <p className="dash-muted">Chưa có tháng nào đủ 50 người để hiển thị.</p>
+  if (!rows?.length) return <p className="dash-muted">Chưa có tháng trọn vẹn nào đủ 50 người để hiển thị.</p>
   const max = Math.max(...rows.map((row) => row.events), 1)
   return <div className="dash-trend" role="img" aria-label={rows.map((row) => `${row.bucket}: ${row.events} báo cáo`).join(', ')}>
     {rows.map((row) => <div className="dash-trend-item" key={row.bucket}>
@@ -65,7 +65,7 @@ export default function DashboardCanvas({ data }) {
     </div>
     <div className="dash-grid">
       {distribution && <article className="dash-panel dash-dist"><div className="dash-panel-heading"><h4>{isImpact ? 'Các khoản chi gây áp lực ở mức nào?' : isAnomaly ? 'Các khoản chi khác thường ở mức nào?' : 'Thời gian phục hồi ước tính phân bố ra sao?'}</h4><span>Theo số báo cáo</span></div><Distribution rows={rows} /></article>}
-      {trend && <article className="dash-panel dash-trend-panel"><div className="dash-panel-heading"><h4>Số lần phân tích khoản chi theo tháng</h4><span>Tháng đủ 50 người</span></div><Trend rows={trend.data} /></article>}
+      {trend && <article className="dash-panel dash-trend-panel"><div className="dash-panel-heading"><h4>Số lần phân tích khoản chi theo tháng</h4><span>Tháng trọn vẹn · đủ 50 người</span></div><Trend rows={trend.data} /></article>}
     </div>
     <p className="dash-footnote">{demo ? 'Số liệu mô phỏng để thử dashboard; không phản ánh người dùng thật. ' : ''}Tỷ trọng tính trên số báo cáo phân tích; một người có thể có nhiều báo cáo. Các nhóm hiển thị có ít nhất 50 người. Biểu đồ tháng thể hiện số báo cáo được tạo, không phải số cảnh báo đã gửi.</p>
   </section>
