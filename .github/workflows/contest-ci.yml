@@ -2,9 +2,9 @@ name: Contest app checks
 
 on:
   push:
-    branches: [app-final]
+    branches: [main]
   pull_request:
-    branches: [app-final]
+    branches: [main]
 
 jobs:
   verify:
