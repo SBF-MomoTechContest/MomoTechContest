@@ -1,0 +1,4 @@
+data/
+.test_tmp*/
+pytest-cache-files-*/
+.pytest_cache/

@@ -1,0 +1,27 @@
+# Medallion storage architecture
+
+Use PostgreSQL as the deployment database with separate Bronze, Silver and Gold schemas/roles. SQLite implements the same logical layers for local smoke tests. Do not use Hugging Face CSV as the application's live database.
+
+```text
+event / CoFinFAD import
+  -> Bronze minimal ingestion envelope and provenance
+  -> Silver scoped normalized transaction and validated model report
+  -> Gold predefined and approved dynamic definitions
+  -> versioned snapshots -> saved dashboard
+```
+
+Bronze in the demo stores source, event key, receipt time and parsed payload. Raw OS notification text is transient and never persisted. Silver holds user scoped transactions, goals and report projections. Gold contains cohort results only. Silver revision invalidates Gold; a worker calls `refresh_registered_gold` after updates or on a schedule, while reads refresh stale snapshots as fallback. One registry definition is stored per dashboard, not a physical table per prompt.
+
+| Storage area | Main records | Access |
+| --- | --- | --- |
+| Bronze PostgreSQL schema | ingestion envelope, source key, provenance and import manifest | ingest worker only |
+| Silver PostgreSQL schema | consent, normalized transaction, goal, validated report and model lineage | user-scoped API and workers |
+| Gold PostgreSQL schema | predefined aggregates, saved dynamic plans/template IDs, snapshots and freshness revision | admin aggregate role; no user-level rows |
+| Object storage | versioned ML artifacts and optional source import manifest/checksum | ML job role, never dashboard prompt |
+| Queue/outbox | transaction accepted → analysis → report → aggregate refresh | at-least-once workers with idempotent consumers |
+
+Initial release can use one PostgreSQL instance with distinct schemas and roles. Partition high-volume transactions by month only when measured query/retention cost warrants it. Index `(user_id, occurred_at)` and unique `(user_id, source_event_key)`. Record dataset name, revision, checksum, import run ID and original currency/units on demo imports. Backups need restore tests; deletion must propagate from user records to reports and aggregates. Encrypt connections and storage, keep secrets outside Git, and define retention before real notifications are ingested.
+
+Dynamic Gold: prompt → agent proposes question/metric/cohort/period/blocks using a versioned knowledge base → human confirms → semantic validator → approved template ID → parameterized Silver-only query → cohort checks on total and each cell → Gold snapshot → saved dashboard ID. The model cannot emit executable SQL, DDL or new columns. A new metric needs an approved catalog/template migration. The local registry implements recovery-day and anomaly-level distributions; report-open and plan-adjustment rates await Silver event tables. `recovery_days` is the midpoint of the model recovery-week range multiplied by seven, an estimate rather than actual observed recovery.
+
+COFINFAD is a research/demo source. Its transaction file has `customer_id,date,amount,type`. `Deposit` is inflow; `Payment` and `Withdrawal` are outflow; `Transfer` has unknown direction and is excluded from the BE demo import. The CSV amount is in the dataset's native unit, not VND; the demo must not format it with `₫`. The public dataset viewer currently fails to cast the separate customer and transaction CSVs into one split, so import the transaction file directly. The local bounded importer is `python -m finpath.cofinfad --customer-id ... --limit 100`; it never writes into `ml/`.

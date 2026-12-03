@@ -1,0 +1,5 @@
+customer_id,date,amount,type
+1,2023-01-01,100.0,Deposit
+1,2023-01-02,200.0,Payment
+1,2023-02-01,300.0,Transfer
+2,2023-01-01,50.0,Withdrawal
