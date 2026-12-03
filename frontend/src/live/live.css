@@ -1,0 +1,31 @@
+.live-dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.live-dashboard-block { min-width: 0; }
+.live-demo-note {
+  display: inline-block;
+  width: fit-content;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fff3dc;
+  color: #72501b;
+  font-weight: 600;
+}
+.live-metric-list { display: grid; gap: 14px; margin-top: 20px; }
+.live-metric-row {
+  display: grid;
+  grid-template-columns: minmax(72px, 110px) minmax(90px, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.live-metric-row b { white-space: nowrap; }
+.live-metric-track { height: 10px; border-radius: 99px; background: #e5ebf2; overflow: hidden; }
+.live-metric-track > div { height: 100%; border-radius: inherit; background: #3b6d9a; }
+
+@media (max-width: 800px) {
+  .live-dashboard-block { grid-column: span 12 !important; }
+  .live-metric-row { grid-template-columns: 70px minmax(50px, 1fr) auto; gap: 8px; }
+}

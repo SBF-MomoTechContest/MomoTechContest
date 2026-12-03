@@ -31,6 +31,12 @@ KNOWLEDGE_BASE = {
     "constraints": ["minimum 50 distinct users per cell", "approved SQL templates only",
                     "no raw notification or per-user rows in Gold"],
 }
+COHORT_LABELS = {
+    "all": "tất cả người dùng",
+    "large_spend": "khoản chi lớn",
+    "has_goal": "người có mục tiêu",
+    "no_goal": "người chưa có mục tiêu",
+}
 
 
 def canonical_question(plan: dict) -> str:
@@ -38,7 +44,7 @@ def canonical_question(plan: dict) -> str:
     metric, cohort, days = plan["metric"], plan["cohort"], plan["period_days"]
     if metric not in CATALOG or cohort not in ("all", "large_spend", "has_goal", "no_goal") or type(days) is not int:
         raise ValueError("invalid canonical question fields")
-    return f"{CATALOG[metric]['label']} - nhóm {cohort} - {days} ngày"
+    return f"{CATALOG[metric]['label']} - {COHORT_LABELS[cohort]} - {days} ngày"
 
 
 class Planner(Protocol):
@@ -91,7 +97,7 @@ def interpret_prompt(prompt: str, planner: Planner, designer=None, analyst=None)
     blocks = designer.design(semantic, CATALOG[metric]["blocks"])
     plan = validate_plan({"question": question, **semantic, "blocks": blocks})
     return {"status": "draft", "plan": plan,
-            "interpretation": f"Xem {CATALOG[metric]['label'].lower()} cho nhóm {semantic['cohort']} trong {semantic['period_days']} ngày.",
+            "interpretation": f"Xem {CATALOG[metric]['label'].lower()} cho {COHORT_LABELS[semantic['cohort']]} trong {semantic['period_days']} ngày.",
             "prompt_version": PROMPT_VERSION, "analysis_version": ANALYSIS_VERSION,
             "knowledge_version": KNOWLEDGE_BASE["version"],
             "design_version": "dashboard-design-v1"}

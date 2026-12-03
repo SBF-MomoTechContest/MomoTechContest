@@ -37,21 +37,26 @@ class CompiledQuery:
     scalar_sql: str | None
 
 
-def compile_query(metric: str, cohort: str, period_days: int, now: datetime) -> CompiledQuery:
+def compile_query(metric: str, cohort: str, period_days: int, now: datetime,
+                  dataset: str | None = None) -> CompiledQuery:
     if metric not in METRICS or cohort not in COHORTS or type(period_days) is not int or not 1 <= period_days <= 365:
         raise ValueError("unsupported semantic query")
+    if dataset not in (None, "live", "synthetic"):
+        raise ValueError("unsupported dataset")
     if now.tzinfo is None:
         raise ValueError("timezone required")
     item = METRICS[metric]
     condition, values = COHORTS[cohort]
-    where = f"occurred_at >= ? AND {condition} AND {item['present']}"
+    scope = (" AND user_id NOT LIKE ?" if dataset == "live" else
+             " AND user_id LIKE ?" if dataset == "synthetic" else "")
+    where = f"occurred_at >= ? AND {condition} AND {item['present']}{scope}"
     cutoff = (now - timedelta(days=period_days)).astimezone(timezone.utc).isoformat()
     return CompiledQuery(
         template_id=item["id"],
         rows_sql=(f"SELECT {item['bucket']} AS bucket, COUNT(DISTINCT user_id) AS cohort_count, "
                   f"COUNT(*) AS event_count FROM silver_reports WHERE {where} GROUP BY bucket ORDER BY bucket"),
         total_sql=f"SELECT COUNT(DISTINCT user_id) FROM silver_reports WHERE {where}",
-        parameters=(cutoff, *values),
+        parameters=(cutoff, *values, *(("demo-cohort-v1-%",) if dataset else ())),
         scalar_sql=(f"SELECT AVG(recovery_days) FROM silver_reports WHERE {where}" if metric == "recovery_days"
                     else f"SELECT AVG(impact_score)*100 FROM silver_reports WHERE {where}" if metric == "impact_score"
                     else None),

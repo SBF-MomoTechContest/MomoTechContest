@@ -67,7 +67,8 @@ class SQLiteStore:
                     payload_json TEXT NOT NULL
                 );
                 CREATE TABLE IF NOT EXISTS medallion_state (
-                    id INTEGER PRIMARY KEY CHECK(id=1), silver_revision INTEGER NOT NULL
+                    id INTEGER PRIMARY KEY CHECK(id=1), silver_revision INTEGER NOT NULL,
+                    admin_demo_mode INTEGER NOT NULL DEFAULT 0
                 );
                 INSERT OR IGNORE INTO medallion_state(id,silver_revision) VALUES (1,0);
                 CREATE TABLE IF NOT EXISTS dashboard_drafts (
@@ -78,6 +79,9 @@ class SQLiteStore:
             columns = {row[1] for row in db.execute("PRAGMA table_info(silver_reports)")}
             if "impact_score" not in columns:
                 db.execute("ALTER TABLE silver_reports ADD COLUMN impact_score REAL")
+            state_columns = {row[1] for row in db.execute("PRAGMA table_info(medallion_state)")}
+            if "admin_demo_mode" not in state_columns:
+                db.execute("ALTER TABLE medallion_state ADD COLUMN admin_demo_mode INTEGER NOT NULL DEFAULT 0")
 
     @contextmanager
     def _connect(self):

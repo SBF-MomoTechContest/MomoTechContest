@@ -90,14 +90,20 @@ def refresh_gold(store: SQLiteStore, definition_id: str, *, min_cohort: int = MI
         metric = plan["metric"]
         if definition["template_id"] != TEMPLATES.get(metric) or definition["template_version"] != TEMPLATE_VERSION:
             raise UnsupportedGoldMetric("definition template needs migration")
-        revision = db.execute("SELECT silver_revision FROM medallion_state WHERE id=1").fetchone()[0]
+        state = db.execute("SELECT silver_revision,admin_demo_mode FROM medallion_state WHERE id=1").fetchone()
+        revision = state["silver_revision"]
+        dataset = "synthetic" if state["admin_demo_mode"] else "live"
         snapshot = db.execute("SELECT * FROM gold_snapshots WHERE definition_id=?", (definition_id,)).fetchone()
         if (snapshot and snapshot["source_revision"] == revision and
                 now - datetime.fromisoformat(snapshot["built_at"]) < timedelta(hours=1)):
             cached = json.loads(snapshot["payload_json"])
-            cached["question"] = display_question
-            return cached
-        compiled = compile_query(metric, plan["cohort"], plan["period_days"], now)
+            if cached.get("data_origin") == dataset:
+                cached["question"] = display_question
+                if definition["kind"] == "default":
+                    for block in cached.get("blocks", []):
+                        block["question"] = display_question
+                return cached
+        compiled = compile_query(metric, plan["cohort"], plan["period_days"], now, dataset=dataset)
         deadline = time.monotonic() + 2.0
         db.set_progress_handler(lambda: 1 if time.monotonic() > deadline else 0, 1000)
         try:
@@ -120,8 +126,9 @@ def refresh_gold(store: SQLiteStore, definition_id: str, *, min_cohort: int = MI
         if scalar is not None:
             aggregates["kpi"] = {"value": round(scalar, 1), "label":
                                  "Tác động trung bình" if metric == "impact_score" else "Trung bình thời gian phục hồi ước tính"}
-        payload = build_spec(plan, aggregates, min_cohort)
-        payload.update({"definition_id": definition_id, "question": display_question, "source_revision": revision,
+        payload = build_spec({**plan, "question": display_question}, aggregates, min_cohort)
+        payload.update({"definition_id": definition_id, "question": display_question, "data_origin": dataset,
+                        "source_revision": revision,
                         "built_at": now.astimezone(timezone.utc).isoformat(), "template_id": definition["template_id"]})
         db.execute("""INSERT INTO gold_snapshots(definition_id,source_revision,built_at,payload_json)
             VALUES (?,?,?,?) ON CONFLICT(definition_id) DO UPDATE SET
