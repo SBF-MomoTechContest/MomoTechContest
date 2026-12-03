@@ -6,6 +6,7 @@ No credential or connection string is printed.
 import os
 from pathlib import Path
 import sys
+from urllib.parse import quote
 
 import psycopg
 from psycopg import sql
@@ -32,6 +33,13 @@ def main() -> None:
     runtime_url = os.environ.get("FINPATH_DATABASE_URL", "")
     if not all((owner_url, runtime_password, runtime_url)):
         raise RuntimeError("Set FINPATH_SUPABASE_ADMIN_URL, FINPATH_RUNTIME_DB_PASSWORD and FINPATH_DATABASE_URL in .env")
+    if "REPLACE_OWNER_PASSWORD" in owner_url or runtime_password == "REPLACE_RUNTIME_PASSWORD":
+        raise RuntimeError("Replace the two password markers in .env before provisioning")
+    if "REPLACE_RUNTIME_PASSWORD" in runtime_url:
+        runtime_url = runtime_url.replace("REPLACE_RUNTIME_PASSWORD", quote(runtime_password, safe=""))
+        env_path = ROOT / ".env"
+        env_text = env_path.read_text(encoding="utf-8")
+        env_path.write_text(env_text.replace("REPLACE_RUNTIME_PASSWORD@", quote(runtime_password, safe="") + "@"), encoding="utf-8")
     if not owner_url.startswith("postgresql://") or not runtime_url.startswith("postgresql://"):
         raise RuntimeError("Both database URLs must use postgresql://")
     if "sslmode=require" not in owner_url or "sslmode=require" not in runtime_url:
