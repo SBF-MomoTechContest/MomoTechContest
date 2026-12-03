@@ -17,10 +17,15 @@ const DEMO_CATEGORIES = {
 }
 const transactionLabel = (item) => item.source?.startsWith('demo:')
   ? `Dữ liệu mẫu · ${DEMO_CATEGORIES[item.source.slice(5)] || 'Giao dịch'}`
+  : item.source === 'manual_cash' ? (item.direction === 'out' ? 'Tiền mặt · khoản chi' : 'Tiền mặt · khoản thu')
   : item.direction === 'out' ? 'Khoản chi' : 'Khoản thu'
 const when = (value) => new Date(value).toLocaleString('vi-VN')
 const today = () => new Date().toISOString().slice(0, 10)
 const dateTime = (date) => new Date(`${date}T12:00:00`).toISOString()
+const localNow = () => {
+  const now = new Date()
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+}
 
 function useRemote(loader, key = '') {
   const [result, setResult] = useState({ tag: null, data: null, error: '' })
@@ -70,10 +75,10 @@ export function UserOverview() {
   const tx = useRemote(transactions)
   const goal = useRemote(getGoal)
   return <div className="col" style={{ gap: 20 }}>
-    <div className="r"><div><h2>Tổng quan</h2><p className="sm mut">Dữ liệu giao dịch đã ghi nhận</p></div><Link className="btn" to="/user/thu-khoan">Thử khoản chi/thu</Link></div>
+    <div className="r"><div><h2>Tổng quan</h2><p className="sm mut">Dữ liệu giao dịch đã ghi nhận</p></div><div className="rs"><Link className="btn s" to="/user/lich-su">Nhập tiền mặt</Link><Link className="btn" to="/user/thu-khoan">Thử khoản chi/thu</Link></div></div>
     <State loading={tx.loading || goal.loading} error={tx.error || goal.error} />
     {!tx.loading && !tx.error && <div className="g g2">
-      <div className="card"><h3>Giao dịch gần đây</h3>{tx.data?.length ? tx.data.slice(0, 5).map((item) => <div className="row" key={item.id}><div className="i"><b>{transactionLabel(item)}</b><small>{when(item.occurred_at)}</small></div><b>{money(item.amount)}</b><Link to={`/user/lich-su/bao-cao?tx=${item.id}`}>Xem báo cáo</Link></div>) : <p>Chưa có giao dịch. Hãy thêm giao dịch demo ở Lịch sử.</p>}<Link className="btn s" to="/user/lich-su">Xem lịch sử</Link></div>
+      <div className="card"><h3>Giao dịch gần đây</h3>{tx.data?.length ? tx.data.slice(0, 5).map((item) => <div className="row" key={item.id}><div className="i"><b>{transactionLabel(item)}</b><small>{when(item.occurred_at)}</small></div><b>{money(item.amount)}</b><Link to={`/user/lich-su/bao-cao?tx=${item.id}`}>Xem báo cáo</Link></div>) : <p>Chưa có giao dịch. Hãy nhập một khoản tiền mặt ở Lịch sử.</p>}<Link className="btn s" to="/user/lich-su">Xem lịch sử</Link></div>
       <div className="card"><h3>Mục tiêu của bạn</h3>{goal.data ? <><b>{goal.data.name}</b><p>Đích: {money(goal.data.target_amount)} · {new Date(goal.data.target_date).toLocaleDateString('vi-VN')}</p><p className="sm mut">Chưa ước lượng tiến độ hoặc ngày đạt mục tiêu từ lịch sử giao dịch.</p></> : <p>Chưa có mục tiêu.</p>}<Link className="btn s" to="/user/ke-hoach">Quản lý mục tiêu</Link></div>
     </div>}
   </div>
@@ -83,22 +88,29 @@ export function UserHistory() {
   const remote = useRemote(transactions)
   const [amount, setAmount] = useState('')
   const [direction, setDirection] = useState('out')
-  const [date, setDate] = useState(today())
+  const [occurredAt, setOccurredAt] = useState(localNow)
+  const [requestKey, setRequestKey] = useState(() => crypto.randomUUID())
   const [filter, setFilter] = useState('all')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
   async function submit(event) {
     event.preventDefault()
+    const timestamp = new Date(occurredAt)
+    if (!Number.isFinite(timestamp.getTime()) || timestamp.getTime() > Date.now() + 60_000) {
+      setError('Chọn ngày giờ hợp lệ, không ở tương lai.'); return
+    }
     setBusy(true); setError('')
     try {
-      await addTransaction({ amount: Number(amount), direction, occurred_at: dateTime(date), source: 'manual', parse_confidence: 1, idempotency_key: crypto.randomUUID() })
-      setAmount(''); remote.refresh()
+      await addTransaction({ amount: Number(amount), direction, occurred_at: timestamp.toISOString(), source: 'manual_cash', parse_confidence: 1, idempotency_key: requestKey })
+      setAmount(''); setOccurredAt(localNow()); setRequestKey(crypto.randomUUID()); setFilter('all')
+      setSuccess('Đã lưu giao dịch tiền mặt vào lịch sử.'); remote.refresh()
     } catch (err) { setError(messageOf(err)) }
     finally { setBusy(false) }
   }
   const rows = remote.data?.filter((item) => filter === 'all' || item.direction === filter) || []
   return <div className="col" style={{ gap: 18 }}><h2>Lịch sử giao dịch</h2>
-    <form className="card col" onSubmit={submit} style={{ gap: 12 }}><h3>Thêm giao dịch demo</h3><div className="rs"><label>Số tiền (₫)<input className="in" type="number" min="1" required value={amount} onChange={(e) => setAmount(e.target.value)} /></label><label>Chiều tiền<select className="in" value={direction} onChange={(e) => setDirection(e.target.value)}><option value="out">Tiền ra</option><option value="in">Tiền vào</option></select></label><label>Ngày<input className="in" type="date" required value={date} onChange={(e) => setDate(e.target.value)} /></label></div><button className="btn" disabled={busy}>Lưu giao dịch</button><p className="sm mut">Chỉ lưu số tiền, chiều tiền và thời điểm. Không nhập OTP hoặc thông báo gốc.</p>{error && <p role="alert">{error}</p>}</form>
+    <form className="card col" onSubmit={submit} style={{ gap: 12 }}><h3>Thêm giao dịch tiền mặt</h3><div className="cash-fields"><label>Số tiền (₫)<input className="in" type="number" min="1" max="1000000000" step="1" required value={amount} onChange={(e) => { setAmount(e.target.value); setRequestKey(crypto.randomUUID()); setSuccess('') }} /></label><label>Loại giao dịch<select className="in" value={direction} onChange={(e) => { setDirection(e.target.value); setRequestKey(crypto.randomUUID()); setSuccess('') }}><option value="out">Chi tiền mặt</option><option value="in">Thu tiền mặt</option></select></label><label>Thời gian giao dịch<input className="in" type="datetime-local" required max={localNow()} value={occurredAt} onChange={(e) => { setOccurredAt(e.target.value); setRequestKey(crypto.randomUUID()); setSuccess('') }} /></label></div><button className="btn" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu giao dịch tiền mặt'}</button><p className="sm mut">Chọn thời điểm thực tế theo giờ trên thiết bị. Chỉ lưu số tiền, loại giao dịch và thời gian; không nhập OTP hay thông báo ngân hàng.</p>{success && <p role="status">{success}</p>}{error && <p role="alert">{error}</p>}</form>
     <State loading={remote.loading} error={remote.error} />
     <div className="card" style={{ maxHeight: 560, overflowY: 'auto' }}><div className="r"><h3>Đã ghi nhận</h3><select aria-label="Lọc chiều tiền" className="in" value={filter} onChange={(e) => setFilter(e.target.value)}><option value="all">Tất cả</option><option value="in">Tiền vào</option><option value="out">Tiền ra</option></select></div>{rows.length ? rows.map((item) => <div className="row" key={item.id}><div className="i"><b>{transactionLabel(item)}</b><small>{when(item.occurred_at)}</small></div><b>{item.direction === 'out' ? '−' : '+'}{money(item.amount)}</b><Link to={`/user/lich-su/bao-cao?tx=${item.id}`}>Báo cáo ›</Link></div>) : <p>Không có giao dịch phù hợp.</p>}</div>
   </div>

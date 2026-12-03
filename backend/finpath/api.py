@@ -1,5 +1,5 @@
 """Contest API backed by authenticated SQLite demo accounts."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
 from typing import Literal
@@ -90,6 +90,11 @@ def aware(value: datetime) -> datetime:
 def ingest(user_id: str, data: TransactionInput, identity: Identity = Depends(current_identity)):
     require_user(user_id, identity)
     occurred_at = aware(data.occurred_at)
+    if data.source == "manual_cash":
+        if data.parse_confidence != 1:
+            raise HTTPException(422, "manual cash requires confirmed input")
+        if occurred_at > datetime.now(timezone.utc) + timedelta(minutes=1):
+            raise HTTPException(422, "cash transaction cannot be in the future")
     try:
         tx_id, duplicate = service().ingest(user_id, data.amount, data.direction, occurred_at,
                                            data.source, data.parse_confidence, data.idempotency_key)

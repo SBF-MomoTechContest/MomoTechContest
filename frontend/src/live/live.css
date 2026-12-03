@@ -24,6 +24,10 @@
 .live-metric-row b { white-space: nowrap; }
 .live-metric-track { height: 10px; border-radius: 99px; background: #e5ebf2; overflow: hidden; }
 .live-metric-track > div { height: 100%; border-radius: inherit; background: #3b6d9a; }
+.cash-fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+.cash-fields label { display:grid; gap:6px; min-width:0; }
+.cash-fields .in { width:100%; min-width:0; }
+@media (max-width:800px) { .cash-fields { grid-template-columns:1fr; } }
 
 @media (max-width: 800px) {
   .live-dashboard-block { grid-column: span 12 !important; }

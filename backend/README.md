@@ -32,4 +32,6 @@ Chạy `py -m pytest backend/tests ml/tests -q -p no:cacheprovider` từ gốc r
 - Report có frame cố định và facts có schema. LLM chỉ chọn một trong hai câu đã duyệt cho từng section, không tạo số liệu hoặc lời khuyên tự do. Trường không có dữ liệu bị ẩn.
 - Tài khoản dùng PBKDF2, token HMAC có hạn 8 giờ, phân quyền tại API; login bị giới hạn 5 lần sai trong 60 giây theo nguồn và định danh.
 
+Người dùng có thể thêm khoản thu hoặc chi tiền mặt tại **Lịch sử giao dịch**, chọn số tiền và ngày giờ thực tế theo giờ địa phương. FE gửi thời điểm có múi giờ qua `POST /v1/demo/users/{user_id}/transactions` với `source=manual_cash`; backend từ chối thời điểm tương lai và lưu giao dịch theo khóa idempotency để tránh tạo bản ghi trùng khi thử lại.
+
 Giới hạn hiện tại: một user và một admin thử nghiệm, nhập giao dịch thủ công, một mục tiêu, SQLite một instance. Model v2 không ước lượng ngày hoàn thành mục tiêu; metric legacy `recovery_days` chỉ có dữ liệu từ report v1 cũ. Dashboard mặc định dùng tác động và mức bất thường của v2. Docker CLI có nhưng cần Docker daemon để build; xem [hướng dẫn triển khai](../deploy/README.md).

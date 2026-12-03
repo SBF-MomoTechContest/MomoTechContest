@@ -142,6 +142,27 @@ def test_ingest_idempotency_scope_and_conflict():
     assert client.get("/v1/demo/users/another-user/transactions").json() == []
 
 
+def test_manual_cash_preserves_selected_time_and_rejects_future():
+    client = TestClient(api.app)
+    selected = datetime.now(timezone(timedelta(hours=7))) - timedelta(hours=4)
+    route = "/v1/demo/users/cash-user/transactions"
+    payload = {"amount": 175_000, "direction": "out", "occurred_at": selected.isoformat(),
+               "source": "manual_cash", "parse_confidence": 1, "idempotency_key": "cash-1"}
+    created = client.post(route, json=payload)
+    assert created.status_code == 200 and created.json()["duplicate"] is False
+    assert client.post(route, json=payload).json()["duplicate"] is True
+    history = client.get(route).json()
+    assert len(history) == 1
+    assert history[0]["source"] == "manual_cash"
+    assert history[0]["direction"] == "out" and history[0]["amount"] == 175_000
+    assert datetime.fromisoformat(history[0]["occurred_at"]) == selected.astimezone(timezone.utc)
+    assert client.post(route, json={**payload, "occurred_at":
+                                    (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat(),
+                                    "idempotency_key": "cash-future"}).status_code == 422
+    assert client.post(route, json={**payload, "parse_confidence": 0.5,
+                                    "idempotency_key": "cash-unconfirmed"}).status_code == 422
+
+
 def test_sqlite_persists_transactions_and_goals_across_instances(tmp_path):
     path = str(tmp_path / "restart.db")
     now = datetime.now(timezone.utc)
