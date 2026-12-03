@@ -165,7 +165,7 @@ function Snapshot({ data }) {
 
 export function AdminOverview() {
   const remote = useRemote(defaults)
-  return <div className="col" style={{ gap: 18 }}><div className="r"><h2>Dashboard mặc định</h2><Link className="btn" to="/admin/tao-dashboard">Tạo dashboard từ câu hỏi</Link></div><State loading={remote.loading} error={remote.error} />{remote.data?.map((item) => <div key={item.definition_id}><h3>{item.blocks?.[0]?.question || item.definition_id}</h3><Snapshot data={item} /></div>)}</div>
+  return <div className="col" style={{ gap: 18 }}><div className="r"><h2>Dashboard mặc định</h2><Link className="btn" to="/admin/tao-dashboard">Tạo dashboard từ câu hỏi</Link></div><State loading={remote.loading} error={remote.error} />{remote.data?.map((item) => <div key={item.definition_id}><h3>{item.question || item.definition_id}</h3><Snapshot data={item} /></div>)}</div>
 }
 
 export function AdminAsk() {
@@ -173,8 +173,8 @@ export function AdminAsk() {
   const [prompt, setPrompt] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  async function submit(event) { event.preventDefault(); setBusy(true); setError(''); try { const result = await draftDashboard(prompt); if (result.status !== 'draft') { setError(result.status === 'needs_clarification' ? 'Câu hỏi chưa rõ chỉ số. Hãy hỏi về mức bất thường hoặc thời gian phục hồi.' : 'Câu hỏi không được phép.'); return } sessionStorage.setItem('sbf_dashboard_draft', JSON.stringify(result)); navigate('/admin/tao-dashboard/xac-nhan') } catch (err) { setError(messageOf(err)) } finally { setBusy(false) } }
-  return <div className="col" style={{ gap: 18 }}><h2>Tạo dashboard</h2><form className="card col" onSubmit={submit} style={{ gap: 14 }}><label htmlFor="admin-question">Câu hỏi cần trả lời</label><textarea id="admin-question" className="in" style={{ minHeight: 130 }} value={prompt} maxLength="500" required onChange={(e) => setPrompt(e.target.value)} placeholder="Ví dụ: Thời gian phục hồi của người dùng trong 90 ngày?" /><p className="sm mut">Chỉ hỗ trợ câu hỏi tổng hợp. Không nhập thông tin nhận dạng hoặc dữ liệu cá nhân.</p><button className="btn" disabled={busy}>{busy ? 'Đang phân tích…' : 'Tiếp tục'}</button>{error && <p role="alert">{error}</p>}</form></div>
+  async function submit(event) { event.preventDefault(); setBusy(true); setError(''); try { const result = await draftDashboard(prompt); if (result.status !== 'draft') { setError(result.status === 'needs_clarification' ? 'Câu hỏi chưa rõ chỉ số. Hãy hỏi về mức tác động hoặc mức bất thường.' : 'Câu hỏi không được phép.'); return } sessionStorage.setItem('sbf_dashboard_draft', JSON.stringify(result)); navigate('/admin/tao-dashboard/xac-nhan') } catch (err) { setError(messageOf(err)) } finally { setBusy(false) } }
+  return <div className="col" style={{ gap: 18 }}><h2>Tạo dashboard</h2><form className="card col" onSubmit={submit} style={{ gap: 14 }}><label htmlFor="admin-question">Câu hỏi cần trả lời</label><textarea id="admin-question" className="in" style={{ minHeight: 130 }} value={prompt} maxLength="500" required onChange={(e) => setPrompt(e.target.value)} placeholder="Ví dụ: Mức tác động của khoản chi trong 90 ngày?" /><p className="sm mut">Chỉ hỗ trợ câu hỏi tổng hợp. Không nhập thông tin nhận dạng hoặc dữ liệu cá nhân.</p><button className="btn" disabled={busy}>{busy ? 'Đang phân tích…' : 'Tiếp tục'}</button>{error && <p role="alert">{error}</p>}</form></div>
 }
 
 export function AdminConfirm() {

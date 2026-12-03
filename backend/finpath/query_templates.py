@@ -4,6 +4,11 @@ from datetime import datetime, timedelta, timezone
 
 TEMPLATE_VERSION = "v1"
 METRICS = {
+    "impact_score": {
+        "id": "impact_distribution_v2",
+        "bucket": "CASE WHEN impact_score < 0.33 THEN 'low' WHEN impact_score < 0.66 THEN 'medium' ELSE 'high' END",
+        "present": "impact_score IS NOT NULL",
+    },
     "recovery_days": {
         "id": "recovery_distribution_v1",
         "bucket": "CASE WHEN recovery_days <= 30 THEN '0-30' WHEN recovery_days <= 60 THEN '31-60' ELSE '61+' END",
@@ -47,6 +52,7 @@ def compile_query(metric: str, cohort: str, period_days: int, now: datetime) -> 
                   f"COUNT(*) AS event_count FROM silver_reports WHERE {where} GROUP BY bucket ORDER BY bucket"),
         total_sql=f"SELECT COUNT(DISTINCT user_id) FROM silver_reports WHERE {where}",
         parameters=(cutoff, *values),
-        scalar_sql=(f"SELECT AVG(recovery_days) FROM silver_reports WHERE {where}"
-                    if metric == "recovery_days" else None),
+        scalar_sql=(f"SELECT AVG(recovery_days) FROM silver_reports WHERE {where}" if metric == "recovery_days"
+                    else f"SELECT AVG(impact_score)*100 FROM silver_reports WHERE {where}" if metric == "impact_score"
+                    else None),
     )

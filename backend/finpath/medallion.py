@@ -21,17 +21,19 @@ class UnsupportedGoldMetric(ValueError):
 
 def publish_silver_report(store: SQLiteStore, *, report_id: str, user_id: str, occurred_at: datetime,
                           amount: int, recovery_days: int | None, anomaly_level: str | None,
-                          has_goal: bool, model_version: str) -> bool:
+                          has_goal: bool, model_version: str, impact_score: float | None = None) -> bool:
     """Idempotent actual-report projection; a new row advances Silver revision."""
     if occurred_at.tzinfo is None or amount <= 0 or (recovery_days is not None and recovery_days < 0):
         raise ValueError("invalid silver report")
     if anomaly_level not in (None, "low", "medium", "high"):
         raise ValueError("invalid anomaly level")
+    if impact_score is not None and (type(impact_score) not in (int, float) or not 0 <= impact_score <= 1):
+        raise ValueError("invalid impact score")
     with store._connect() as db:
         cursor = db.execute("""INSERT OR IGNORE INTO silver_reports
-            (report_id,user_id,occurred_at,amount,recovery_days,anomaly_level,has_goal,model_version)
-            VALUES (?,?,?,?,?,?,?,?)""", (report_id, user_id, occurred_at.astimezone(timezone.utc).isoformat(),
-            amount, recovery_days, anomaly_level, int(has_goal), model_version))
+            (report_id,user_id,occurred_at,amount,recovery_days,anomaly_level,has_goal,model_version,impact_score)
+            VALUES (?,?,?,?,?,?,?,?,?)""", (report_id, user_id, occurred_at.astimezone(timezone.utc).isoformat(),
+            amount, recovery_days, anomaly_level, int(has_goal), model_version, impact_score))
         if cursor.rowcount:
             db.execute("UPDATE medallion_state SET silver_revision=silver_revision+1 WHERE id=1")
         return bool(cursor.rowcount)
@@ -58,13 +60,14 @@ def save_definition(store: SQLiteStore, owner_id: str, plan: dict, *, kind: str 
 
 def ensure_default_definitions(store: SQLiteStore) -> list[str]:
     defaults = (
-        ("default-recovery-v1", "recovery_days", ["distribution", "kpi"]),
+        ("default-impact-v2", "impact_score", ["distribution", "kpi"]),
         ("default-anomaly-v1", "anomaly_level", ["distribution"]),
     )
     with store._connect() as db:
         for definition_id, metric, blocks in defaults:
             plan = validate_plan({"question": f"Tổng quan {metric}", "metric": metric,
                                   "cohort": "all", "period_days": 90, "comparison": None, "blocks": blocks})
+            plan["question"] = canonical_question(plan)
             db.execute("""INSERT OR IGNORE INTO gold_definitions
                 (id,owner_id,kind,plan_json,template_id,template_version,created_at)
                 VALUES (?,?,?,?,?,?,?)""", (definition_id, "system", "default", json.dumps(plan),
@@ -83,6 +86,7 @@ def refresh_gold(store: SQLiteStore, definition_id: str, *, min_cohort: int = MI
         if definition is None:
             raise KeyError("dashboard not found")
         plan = validate_plan(json.loads(definition["plan_json"]))
+        display_question = canonical_question(plan) if definition["kind"] == "default" else plan["question"]
         metric = plan["metric"]
         if definition["template_id"] != TEMPLATES.get(metric) or definition["template_version"] != TEMPLATE_VERSION:
             raise UnsupportedGoldMetric("definition template needs migration")
@@ -90,7 +94,9 @@ def refresh_gold(store: SQLiteStore, definition_id: str, *, min_cohort: int = MI
         snapshot = db.execute("SELECT * FROM gold_snapshots WHERE definition_id=?", (definition_id,)).fetchone()
         if (snapshot and snapshot["source_revision"] == revision and
                 now - datetime.fromisoformat(snapshot["built_at"]) < timedelta(hours=1)):
-            return json.loads(snapshot["payload_json"])
+            cached = json.loads(snapshot["payload_json"])
+            cached["question"] = display_question
+            return cached
         compiled = compile_query(metric, plan["cohort"], plan["period_days"], now)
         deadline = time.monotonic() + 2.0
         db.set_progress_handler(lambda: 1 if time.monotonic() > deadline else 0, 1000)
@@ -112,9 +118,10 @@ def refresh_gold(store: SQLiteStore, definition_id: str, *, min_cohort: int = MI
                       "values": [{"bucket": row["bucket"], "users": row["cohort_count"],
                                   "events": row["event_count"]} for row in rows]}
         if scalar is not None:
-            aggregates["kpi"] = {"value": round(scalar, 1), "label": "Trung bình thời gian phục hồi ước tính"}
+            aggregates["kpi"] = {"value": round(scalar, 1), "label":
+                                 "Tác động trung bình" if metric == "impact_score" else "Trung bình thời gian phục hồi ước tính"}
         payload = build_spec(plan, aggregates, min_cohort)
-        payload.update({"definition_id": definition_id, "source_revision": revision,
+        payload.update({"definition_id": definition_id, "question": display_question, "source_revision": revision,
                         "built_at": now.astimezone(timezone.utc).isoformat(), "template_id": definition["template_id"]})
         db.execute("""INSERT INTO gold_snapshots(definition_id,source_revision,built_at,payload_json)
             VALUES (?,?,?,?) ON CONFLICT(definition_id) DO UPDATE SET

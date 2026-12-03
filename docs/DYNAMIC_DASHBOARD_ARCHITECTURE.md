@@ -33,15 +33,16 @@ Admin text is untrusted. The server rejects obvious instruction, mutation, indiv
 
 | Metric | Source and calculation | Gold template | Supported blocks |
 | --- | --- | --- | --- |
-| `recovery_days` | Silver model recovery range midpoint × 7; grouped into `0–30`, `31–60`, `61+`; average for KPI | `recovery_distribution_v1` | distribution, KPI, cohort bar |
+| `impact_score` | Silver model v2 impact score (0–1), grouped low/medium/high; average displayed as percent | `impact_distribution_v2` | distribution, KPI, cohort bar |
+| `recovery_days` | Legacy v1 only: recovery range midpoint × 7; no new v2 facts | `recovery_distribution_v1` | distribution, KPI, cohort bar |
 | `anomaly_level` | Silver model category grouped by low/medium/high | `anomaly_distribution_v1` | distribution, cohort bar |
 | `report_open_rate` | Needs report-open event fact | unavailable | none yet |
 | `plan_adjustment_rate` | Needs plan-adjustment event fact | unavailable | none yet |
 
 The compiler returns row SQL, total SQL and optional scalar SQL with one shared bound parameter tuple. Gold output has a stable definition ID, template/version, catalog/layout versions, source revision, build time, filters and ordered block specs. Each block carries question, metric, unit, minimum/preferred span and block-specific data. The server does not let a chart type imply an unsupported metric or a new source table.
 
-Default dashboard definitions are seeded for recovery and anomaly. Dynamic definitions are saved only after confirmation. The same registry and refresh worker serve both. A snapshot is reused while its Silver revision matches and its age is under one hour. For larger deployments, replace SQLite with PostgreSQL Bronze/Silver/Gold schemas, refresh from an outbox/queue, use transaction-safe revision checks and store owner/ACL in authenticated identity rather than request bodies.
+Default dashboard definitions are seeded for impact and anomaly. Dynamic definitions are saved only after confirmation. The same registry and refresh worker serve both. A snapshot is reused while its Silver revision matches and its age is under one hour. For larger deployments, replace SQLite with PostgreSQL Bronze/Silver/Gold schemas, refresh from an outbox/queue, use transaction-safe revision checks and store owner/ACL in authenticated identity rather than request bodies.
 
 ## Known gaps before production
 
-No real login/role enforcement, no user deletion propagation, no event metrics for open/adjustment rates, no distributed refresh lock, no report-level revision history for model reprocessing, and no measured load budget on PostgreSQL. The current query compiler is deliberately narrow; questions outside its semantic catalog are not executable.
+Contest account login and role enforcement run in the single-process SQLite app; user deletion increments Silver revision. Remaining gaps are multi-user identity, event metrics for open/adjustment rates, distributed refresh lock, report-level revision history for model reprocessing, and a measured load budget on PostgreSQL. The current query compiler is deliberately narrow; questions outside its semantic catalog are not executable.

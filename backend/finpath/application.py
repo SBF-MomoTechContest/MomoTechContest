@@ -47,5 +47,6 @@ class FinPathService:
                 occurred_at=request.candidate.occurred_at, amount=request.candidate.amount,
                 recovery_days=round((weeks.low + weeks.high) * 7 / 2) if weeks else None,
                 anomaly_level=anomaly_level, has_goal=request.goal is not None,
-                model_version=result.model_version)
+                model_version=result.model_version,
+                impact_score=result.impact.score if result.impact else None)
         return report_frame(request, result, self.copywriter, tone)

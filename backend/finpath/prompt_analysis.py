@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 INTENT_METRICS = {
+    "impact": "impact_score",
     "recovery": "recovery_days",
     "report_engagement": "report_open_rate",
     "plan_change": "plan_adjustment_rate",
@@ -21,7 +22,7 @@ ANALYSIS_PROMPT = """Confirm the supplied controlled business signals. They were
 class PromptAnalysis(BaseModel):
     model_config = ConfigDict(extra="forbid")
     status: Literal["ready", "needs_clarification"]
-    intent: Literal["recovery", "report_engagement", "plan_change", "unusual_spend"] | None
+    intent: Literal["impact", "recovery", "report_engagement", "plan_change", "unusual_spend"] | None
     cohort_hint: Literal["all", "large_spend", "has_goal", "no_goal"] = "all"
     period_days: int = Field(default=90, ge=1, le=365)
 
@@ -40,6 +41,7 @@ class RuleAnalyst:
     def analyze(self, prompt: str) -> PromptAnalysis:
         words = prompt.lower()
         intent = next((name for name, markers in {
+            "impact": ("tác động", "impact"),
             "recovery": ("phục hồi", "recovery"),
             "report_engagement": ("mở báo cáo", "open rate"),
             "plan_change": ("điều chỉnh kế hoạch", "adjustment"),

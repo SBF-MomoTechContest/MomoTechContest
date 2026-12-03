@@ -164,3 +164,6 @@ def test_report_endpoint_runs_real_ml_adapter(monkeypatch, tmp_path):
         "action",
     ]
     assert payload["lineage"]["model_version"] == "finpath-ml-v3"
+    with store._connect() as db:
+        projected = db.execute("SELECT impact_score FROM silver_reports WHERE report_id='candidate'").fetchone()
+    assert projected is not None and 0 <= projected["impact_score"] <= 1

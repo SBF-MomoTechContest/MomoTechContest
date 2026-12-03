@@ -23,7 +23,7 @@ class Store(Protocol):
     def goal(self, user_id: str) -> GoalContext | None: ...
     def publish_report(self, *, report_id: str, user_id: str, occurred_at: datetime, amount: int,
                        recovery_days: int | None, anomaly_level: str | None, has_goal: bool,
-                       model_version: str) -> bool: ...
+                       model_version: str, impact_score: float | None = None) -> bool: ...
 
 
 class SQLiteStore:
@@ -52,7 +52,8 @@ class SQLiteStore:
                     report_id TEXT PRIMARY KEY, user_id TEXT NOT NULL,
                     occurred_at TEXT NOT NULL, amount INTEGER NOT NULL,
                     recovery_days INTEGER, anomaly_level TEXT,
-                    has_goal INTEGER NOT NULL, model_version TEXT NOT NULL
+                    has_goal INTEGER NOT NULL, model_version TEXT NOT NULL,
+                    impact_score REAL
                 );
                 CREATE INDEX IF NOT EXISTS idx_silver_reports_time ON silver_reports(occurred_at);
                 CREATE TABLE IF NOT EXISTS gold_definitions (
@@ -74,6 +75,9 @@ class SQLiteStore:
                     expires_at TEXT NOT NULL
                 );
             """)
+            columns = {row[1] for row in db.execute("PRAGMA table_info(silver_reports)")}
+            if "impact_score" not in columns:
+                db.execute("ALTER TABLE silver_reports ADD COLUMN impact_score REAL")
 
     @contextmanager
     def _connect(self):

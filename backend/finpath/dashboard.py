@@ -8,6 +8,7 @@ from urllib.request import Request, urlopen
 from .prompt_analysis import INTENT_METRICS, PromptAnalysis, RuleAnalyst, ANALYSIS_VERSION
 
 CATALOG = {
+    "impact_score": {"label": "Tác động của khoản chi", "unit": "%", "blocks": ["distribution", "kpi", "cohort_bar"]},
     "recovery_days": {"label": "Thời gian phục hồi", "unit": "ngày", "blocks": ["distribution", "kpi", "cohort_bar"]},
     "report_open_rate": {"label": "Tỷ lệ mở báo cáo", "unit": "%", "blocks": ["kpi", "time_series"]},
     "plan_adjustment_rate": {"label": "Tỷ lệ điều chỉnh kế hoạch", "unit": "%", "blocks": ["kpi", "time_series"]},
@@ -22,7 +23,8 @@ KNOWLEDGE_BASE = {
     "layers": {"bronze": "source event envelope", "silver": "validated report-level facts",
                "gold": "cohort-only saved snapshots"},
     "available_gold_metrics": {
-        "recovery_days": "estimated midpoint of model recovery interval; source Silver report",
+        "impact_score": "model v2 impact score from observed spending load; source Silver report",
+        "recovery_days": "legacy v1 model only; no new v2 data",
         "anomaly_level": "model anomaly category; source Silver report",
     },
     "unavailable_metrics": ["report_open_rate", "plan_adjustment_rate"],

@@ -70,6 +70,14 @@ def test_dashboard_confirmation_rejects_changed_draft(monkeypatch, tmp_path):
     changed = client.post("/v1/demo/admin/dashboard/confirm",
                           json={"draft_id": draft["draft_id"], "plan": plan}, headers=headers)
     assert changed.status_code == 409
+    impact_draft = client.post("/v1/demo/admin/dashboard/drafts",
+                               json={"prompt": "Mức tác động của khoản chi trong 90 ngày?"}, headers=headers).json()
+    assert impact_draft["metric"] == "impact_score"
+    impact_plan = {key: impact_draft[key] for key in ("question", "metric", "cohort", "period_days", "comparison", "blocks")}
+    confirmed = client.post("/v1/demo/admin/dashboard/confirm",
+                            json={"draft_id": impact_draft["draft_id"], "plan": impact_plan}, headers=headers)
+    assert confirmed.status_code == 200
+    assert confirmed.json()["definition"]["template_id"] == "impact_distribution_v2"
 
 
 def test_delete_user_data_refreshes_gold(monkeypatch, tmp_path):
