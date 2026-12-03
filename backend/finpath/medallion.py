@@ -131,8 +131,8 @@ def refresh_gold(store: SQLiteStore, definition_id: str, *, min_cohort: int = MI
                       all(row["cohort_count"] >= min_cohort for row in rows) else None)
             trend_rows = db.execute(compiled.trend_sql, compiled.parameters).fetchall() if "time_series" in plan["blocks"] else []
             amount_rows = db.execute(compiled.amount_sql, compiled.parameters).fetchall() if "amount_comparison" in plan["blocks"] else []
-        except sqlite3.OperationalError as exc:
-            if "interrupted" in str(exc).lower():
+        except Exception as exc:
+            if (isinstance(exc, sqlite3.OperationalError) and "interrupted" in str(exc).lower()) or getattr(exc, "sqlstate", None) == "57014":
                 raise TimeoutError("Gold query budget exceeded") from exc
             raise
         finally:

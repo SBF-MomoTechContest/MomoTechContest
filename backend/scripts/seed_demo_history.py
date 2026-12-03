@@ -13,6 +13,8 @@ from zoneinfo import ZoneInfo
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from finpath.domain import Transaction
 from finpath.store import SQLiteStore
+from finpath.postgres_store import PostgresStore
+import os
 
 
 LOCAL_TZ = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -63,7 +65,8 @@ def main() -> None:
     parser.add_argument("--db", type=Path, default=DEFAULT_DB)
     parser.add_argument("--as-of", type=date.fromisoformat, default=datetime.now(LOCAL_TZ).date())
     args = parser.parse_args()
-    store = SQLiteStore(str(args.db.resolve()))
+    store = (PostgresStore(os.environ["FINPATH_DATABASE_URL"]) if os.getenv("FINPATH_DATABASE_URL")
+             else SQLiteStore(str(args.db.resolve())))
     inserted = 0
     totals = Counter()
     for transaction, key in sample_history(args.as_of):

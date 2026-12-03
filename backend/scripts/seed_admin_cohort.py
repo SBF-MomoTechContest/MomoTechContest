@@ -9,6 +9,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from finpath.medallion import publish_silver_report, refresh_registered_gold  # noqa: E402
 from finpath.store import SQLiteStore  # noqa: E402
+from finpath.postgres_store import PostgresStore  # noqa: E402
+import os
 
 
 DEFAULT_DB = Path(__file__).resolve().parents[1] / "data" / "finpath.db"
@@ -71,7 +73,8 @@ def main() -> None:
     parser.add_argument("--as-of", type=date.fromisoformat, default=datetime.now(timezone.utc).date())
     parser.add_argument("--mode", choices=("demo", "live"), default="demo")
     args = parser.parse_args()
-    store = SQLiteStore(str(args.db.resolve()))
+    store = (PostgresStore(os.environ["FINPATH_DATABASE_URL"]) if os.getenv("FINPATH_DATABASE_URL")
+             else SQLiteStore(str(args.db.resolve())))
     if args.mode == "live":
         set_live(store)
         print("admin Gold mode=live; synthetic Silver facts remain stored but are excluded")

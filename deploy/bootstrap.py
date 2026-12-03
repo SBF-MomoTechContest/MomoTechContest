@@ -48,20 +48,33 @@ def ensure_models() -> None:
 def seed_contest_data() -> None:
     if os.environ.get("FINPATH_SEED_DEMO", "").lower() != "true":
         return
+    database_url = os.environ.get("FINPATH_DATABASE_URL")
     db_path = Path(os.environ["FINPATH_DB_PATH"])
     marker = db_path.parent / ".contest-seed-v1"
-    if marker.exists():
-        return
     from finpath.medallion import ensure_default_definitions
+    from finpath.postgres_store import PostgresStore
     from finpath.store import SQLiteStore
 
-    ensure_default_definitions(SQLiteStore(str(db_path)))
+    store = PostgresStore(database_url) if database_url else SQLiteStore(str(db_path))
+    if database_url:
+        with store._connect() as db:
+            if db.execute("SELECT name FROM seed_state WHERE name='contest-v1'").fetchone():
+                return
+    elif marker.exists():
+        return
+    ensure_default_definitions(store)
     for script in ("seed_demo_history.py", "seed_admin_cohort.py"):
         subprocess.run([sys.executable, f"/app/backend/scripts/{script}", "--db", str(db_path)], check=True)
-    marker.write_text("seeded\n", encoding="utf-8")
+    if database_url:
+        with store._connect() as db:
+            db.execute("INSERT INTO seed_state(name) VALUES ('contest-v1') ON CONFLICT DO NOTHING")
+    else:
+        marker.write_text("seeded\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
+    if os.environ.get("FINPATH_REQUIRE_POSTGRES") == "true" and not os.environ.get("FINPATH_DATABASE_URL"):
+        raise RuntimeError("FINPATH_DATABASE_URL is required for this deployment")
     ensure_models()
     seed_contest_data()
     port = os.environ.get("PORT", "8080")

@@ -20,6 +20,7 @@ from .ml import GoalContext, ModelUnavailable, UnconfiguredModelClient
 from .ml_adapter import configured_model_client
 from .report_view import configured_copywriter
 from .store import IdempotencyConflict, SQLiteStore
+from .postgres_store import PostgresStore
 from .medallion import UnsupportedGoldMetric, ensure_default_definitions, refresh_gold, save_definition
 
 load_local_env()
@@ -30,7 +31,9 @@ if allowed_origins:
         raise RuntimeError("FINPATH_CORS_ORIGINS must contain exact HTTPS origins")
     app.add_middleware(CORSMiddleware, allow_origins=allowed_origins, allow_methods=["GET", "POST", "PUT", "DELETE"],
                        allow_headers=["Authorization", "Content-Type"], allow_credentials=False)
-store = SQLiteStore(os.getenv("FINPATH_DB_PATH", str(Path(__file__).resolve().parent.parent / "data" / "finpath.db")))
+database_url = os.getenv("FINPATH_DATABASE_URL")
+store = (PostgresStore(database_url) if database_url else
+         SQLiteStore(os.getenv("FINPATH_DB_PATH", str(Path(__file__).resolve().parent.parent / "data" / "finpath.db"))))
 ensure_default_definitions(store)
 model_client = configured_model_client()
 

@@ -2,15 +2,15 @@ services:
   - type: web
     name: sbf-finpath-api
     runtime: docker
-    plan: 0.5c-512mb
+    plan: free
     region: singapore
     branch: app-final
     healthCheckPath: /api/health
-    disk:
-      name: finpath-data
-      mountPath: /data
-      sizeGB: 1
     envVars:
+      - key: FINPATH_DATABASE_URL
+        sync: false
+      - key: FINPATH_REQUIRE_POSTGRES
+        value: "true"
       - key: FINPATH_DB_PATH
         value: /data/finpath.db
       - key: FINPATH_MODEL_DIR
