@@ -44,7 +44,7 @@ hiện tại. Những trường đó cần balance/opening progress hoặc trans
 
 - Raw history → behavior → 18 forecasts → impact → policy → plan: khoảng **144–171 ms**
   trên hai smoke request đã chạy, không tính thời gian load artifact.
-- Test suite: 33 tests pass tại thời điểm hoàn thiện v4.
+- ML-only test suite: 34 tests pass. Combined ML + backend/deploy suite: 73 tests pass.
 - Monitoring theo dõi alert rate, coverage, latency p95 và PSI của behavior/impact.
 - Feedback chỉ dùng cho timing/wording/alert-budget experiment; không dùng trực tiếp làm nhãn anomaly.
 

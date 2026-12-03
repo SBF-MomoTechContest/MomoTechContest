@@ -9,17 +9,22 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic import ValidationError
 
-from .dashboard import configured_planner, interpret_prompt, validate_plan
+from .dashboard import canonical_question, configured_planner, interpret_prompt, validate_plan
+from .dashboard_design import configured_designer
+from .prompt_analysis import configured_analyst
+from .config import load_local_env
 from .application import FinPathService, TransactionNotFound
 from .ml import GoalContext, ModelUnavailable, UnconfiguredModelClient
+from .ml_adapter import configured_model_client
 from .report_view import configured_copywriter
 from .store import IdempotencyConflict, SQLiteStore
 from .medallion import UnsupportedGoldMetric, ensure_default_definitions, refresh_gold, save_definition
 
+load_local_env()
 app = FastAPI(title="FinPath API", version="0.1.0")
 store = SQLiteStore(os.getenv("FINPATH_DB_PATH", str(Path(__file__).resolve().parent.parent / "data" / "finpath.db")))
 ensure_default_definitions(store)
-model_client = UnconfiguredModelClient()
+model_client = configured_model_client()
 
 
 def service() -> FinPathService:
@@ -119,7 +124,7 @@ def scenario(user_id: str, data: ScenarioInput, tone: Literal["neutral", "warm",
 @app.post("/v1/demo/admin/dashboard/drafts")
 def draft(data: PromptInput):
     try:
-        result = interpret_prompt(data.prompt, configured_planner())
+        result = interpret_prompt(data.prompt, configured_planner(), configured_designer(), configured_analyst())
     except (ValueError, KeyError) as exc:
         raise HTTPException(422, "dashboard plan could not be validated") from exc
     except (TimeoutError, OSError) as exc:
@@ -130,7 +135,9 @@ def draft(data: PromptInput):
     store.save_draft(draft_id, data.owner_id, result["plan"])
     return {"draft_id": draft_id, "status": "draft", **result["plan"],
             "interpretation": result["interpretation"], "prompt_version": result["prompt_version"],
-            "knowledge_version": result["knowledge_version"]}
+            "knowledge_version": result["knowledge_version"],
+            "design_version": result["design_version"],
+            "analysis_version": result["analysis_version"]}
 
 
 @app.post("/v1/demo/admin/dashboard/confirm")
@@ -139,6 +146,7 @@ def confirm(data: ConfirmInput):
         raise HTTPException(404, "draft not found")
     try:
         plan = validate_plan(data.plan)
+        plan["question"] = canonical_question(plan)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     try:
@@ -166,3 +174,15 @@ def saved_dashboard(definition_id: str, owner_id: str = "demo-admin"):
 @app.get("/v1/demo/admin/dashboards/default")
 def default_dashboards():
     return [refresh_gold(store, definition_id) for definition_id in ensure_default_definitions(store)]
+
+
+@app.get("/health/live", include_in_schema=False)
+def health_live():
+    return {"status": "ok"}
+
+
+@app.get("/health/ready", include_in_schema=False)
+def health_ready():
+    if isinstance(model_client, UnconfiguredModelClient):
+        raise HTTPException(503, "ML model adapter is not configured")
+    return {"status": "ready", "ml": type(model_client).__name__}

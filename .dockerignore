@@ -1,0 +1,11 @@
+.git
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/pytest-cache-files-*
+**/.pip_tmp_*
+ml/data
+ml/artifacts
+backend/data
+*.ipynb
+docs

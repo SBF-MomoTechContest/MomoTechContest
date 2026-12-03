@@ -54,8 +54,59 @@ class IntRange(StrictModel):
         return self
 
 
+class BehaviorAssessment(StrictModel):
+    pvalue: float = Field(ge=0, le=1)
+    personal_extremeness_percentile: int = Field(ge=0, le=100)
+    level: Literal["usual_range", "noticeable_difference", "strong_difference"]
+    expected_median_amount: int = Field(ge=0)
+    expected_upper_amount: int = Field(ge=0)
+    reason_code: str = Field(min_length=1)
+
+
+class SpendingLoad(StrictModel):
+    day_7: float = Field(ge=0, le=1)
+    day_14: float = Field(ge=0, le=1)
+    day_30: float = Field(ge=0, le=1)
+
+
+class ImpactAssessment(StrictModel):
+    score: float = Field(ge=0, le=1)
+    spending_load_share: SpendingLoad
+    equivalent_spending_days: float = Field(ge=0)
+    reference_adjustment_per_day_30: int = Field(ge=0)
+
+
+class AlertAssessment(StrictModel):
+    policy_version: str = Field(min_length=1)
+    delivery: Literal["alert", "report_only"]
+    should_alert: bool
+    severity: Literal["low", "medium", "high", "insufficient_data"]
+    reason_codes: list[str]
+    behavior_used_as_hard_gate: Literal[False] = False
+
+    @model_validator(mode="after")
+    def coherent(self):
+        if self.should_alert != (self.delivery == "alert"):
+            raise ValueError("alert delivery and should_alert disagree")
+        return self
+
+
+class PlanAlternative(StrictModel):
+    days: Literal[14, 30]
+    reference_adjustment_per_day: int = Field(ge=0)
+
+
+class ActionPlan(StrictModel):
+    plan_version: str = Field(min_length=1)
+    primary_horizon_days: Literal[14, 30]
+    reference_adjustment_per_day: int = Field(ge=0)
+    alternatives: list[PlanAlternative]
+    observed_daily_spending_cadence: int = Field(ge=0)
+    reason_code: str = Field(min_length=1)
+
+
 class ModelResponse(StrictModel):
-    schema_version: Literal["1.0"]
+    schema_version: Literal["1.0", "2.0"]
     request_id: str
     model_version: str = Field(min_length=1)
     feature_version: str = Field(min_length=1)
@@ -71,6 +122,11 @@ class ModelResponse(StrictModel):
     observed_transaction_count: int = Field(ge=0)
     coverage_level: Literal["low", "medium", "high"]
     reason_codes: list[str]
+    behavior: BehaviorAssessment | None = None
+    impact: ImpactAssessment | None = None
+    alert_decision: AlertAssessment | None = None
+    action_plan: ActionPlan | None = None
+    latency_ms: float | None = Field(default=None, ge=0)
 
     @model_validator(mode="after")
     def coherent(self):
@@ -79,6 +135,11 @@ class ModelResponse(StrictModel):
                                                         self.monthly_goal_capacity_after is not None,
                                                         self.goal_completion_days_range)):
             raise ValueError("insufficient data cannot carry forecast values")
+        if self.schema_version == "2.0":
+            if self.status == "ready" and (self.impact is None or self.alert_decision is None):
+                raise ValueError("ready v2 response requires impact and alert decision")
+            if self.alert_decision and self.status == "insufficient_data" and self.alert_decision.should_alert:
+                raise ValueError("insufficient data cannot alert")
         return self
 
 

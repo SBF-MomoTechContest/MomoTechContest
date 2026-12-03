@@ -1,0 +1,45 @@
+name: finpath
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        APP_VERSION: ${FINPATH_IMAGE_VERSION:-local}
+        VCS_REF: ${FINPATH_VCS_REF:-unknown}
+    image: finpath-api:${FINPATH_IMAGE_VERSION:-local}
+    init: true
+    restart: unless-stopped
+    ports:
+      - "${FINPATH_PORT:-8000}:8000"
+    environment:
+      FINPATH_ML_ENABLED: "1"
+      FINPATH_MODEL_DIR: /app/models
+      FINPATH_MODEL_MANIFEST_PATH: /app/models/manifest.json
+      FINPATH_DB_PATH: /app/data/finpath.db
+    volumes:
+      - finpath-data:/app/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    cpus: 1.0
+    stop_grace_period: 20s
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+volumes:
+  finpath-data:

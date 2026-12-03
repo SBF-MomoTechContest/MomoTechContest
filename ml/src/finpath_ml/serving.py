@@ -38,6 +38,8 @@ def _coverage(history_count: int, span_days: int) -> str:
 
 def _normalize_history(history: pd.DataFrame) -> pd.DataFrame:
     frame = history.copy()
+    if frame.empty and not set(frame.columns):
+        return pd.DataFrame(columns=["date", "amount", "direction", "customer_id"])
     if "date" not in frame and "occurred_at" in frame:
         frame["date"] = frame["occurred_at"]
     required = {"date", "amount", "direction"}

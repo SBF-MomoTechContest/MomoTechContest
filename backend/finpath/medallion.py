@@ -8,7 +8,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
-from .dashboard import MIN_COHORT, build_spec, validate_plan
+from .dashboard import MIN_COHORT, build_spec, canonical_question, validate_plan
 from .query_templates import METRICS, TEMPLATE_VERSION, compile_query
 from .store import SQLiteStore
 
@@ -39,6 +39,8 @@ def publish_silver_report(store: SQLiteStore, *, report_id: str, user_id: str, o
 
 def save_definition(store: SQLiteStore, owner_id: str, plan: dict, *, kind: str = "dynamic") -> dict:
     plan = validate_plan(plan)
+    if kind == "dynamic":
+        plan["question"] = canonical_question(plan)
     metric = plan["metric"]
     if metric not in TEMPLATES:
         raise UnsupportedGoldMetric(f"no Gold template for {metric}")

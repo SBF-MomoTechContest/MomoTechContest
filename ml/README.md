@@ -36,7 +36,7 @@ Hoặc mở `versions/v0_data_audit/00_cofinfad_data_audit.ipynb`.
 ## Chạy v1
 
 ```powershell
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev,training]"
 python -m pytest -q -p no:cacheprovider
 python -m jupyter nbconvert --to notebook --execute --inplace versions/v1_anomaly/01_personalized_anomaly_baseline.ipynb
 ```

@@ -41,10 +41,11 @@ class FinPathService:
         result = validated_result(request, self.model)
         if request.kind == "actual" and result.status == "ready":
             weeks = result.recovery_weeks_range
+            anomaly_level = result.anomaly_level
             self.store.publish_report(
                 report_id=request.candidate.id, user_id=user_id,
                 occurred_at=request.candidate.occurred_at, amount=request.candidate.amount,
                 recovery_days=round((weeks.low + weeks.high) * 7 / 2) if weeks else None,
-                anomaly_level=result.anomaly_level, has_goal=request.goal is not None,
+                anomaly_level=anomaly_level, has_goal=request.goal is not None,
                 model_version=result.model_version)
         return report_frame(request, result, self.copywriter, tone)
