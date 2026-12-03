@@ -8,6 +8,7 @@ import NotFound from './pages/NotFound.jsx'
 import Landing from './pages/public/Landing.jsx'
 import LoginAdmin from './pages/public/LoginAdmin.jsx'
 import LoginUser from './pages/public/LoginUser.jsx'
+import { LIVE_COMPONENTS } from './live/routes.js'
 
 // Cuộn lên đầu trang mỗi khi chuyển màn hình
 function ScrollToTop() {
@@ -31,9 +32,9 @@ export default function App() {
         <Route path="/dang-nhap" element={<LoginUser />} />
         <Route path="/admin/dang-nhap" element={<LoginAdmin />} />
         {/* /dev: bảng liệt kê mọi màn hình, dành cho nhóm */}
-        <Route path="/dev" element={<Home />} />
+        {import.meta.env.DEV && <Route path="/dev" element={<Home />} />}
         {Object.entries(APPS).flatMap(([app, cfg]) =>
-          cfg.screens.map((screen) => (
+          cfg.screens.filter((screen) => import.meta.env.DEV || LIVE_COMPONENTS[`${app}:${screen.id}`]).map((screen) => (
             <Route
               key={screen.path}
               path={screen.path}

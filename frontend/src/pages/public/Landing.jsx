@@ -33,7 +33,7 @@ export default function Landing() {
           <div className="col" style={{ gap: '22px' }}>
             <span className="chip" style={{ alignSelf: 'flex-start' }}>Super Best Friend · Simply Better Finance</span>
             <h1>Chuyện tiền bạc, có bạn cùng lo.</h1>
-            <p className="lead">SBF là người bạn thân giúp bạn hiểu mỗi khoản chi ảnh hưởng thế nào đến mục tiêu của mình. Mọi nơi, mọi lúc bạn cần.</p>
+            <p className="lead">SBF giúp bạn ghi lại giao dịch, thử khoản chi hoặc thu dự kiến và xem báo cáo dựa trên lịch sử đã có.</p>
             <div className="rs">
               <Link className="btn lg" to="/dang-nhap">Bắt đầu cùng SBF</Link>
               <a className="btn s lg" href="#how">Xem cách hoạt động</a>
@@ -49,7 +49,7 @@ export default function Landing() {
               </span>
               <span>
                 <b>✓</b>
-                {' '}Ngắt kết nối bất cứ lúc nào
+                {' '}Xoá dữ liệu trong Cài đặt
               </span>
             </div>
           </div>
@@ -57,11 +57,11 @@ export default function Landing() {
             <img className="cat" src={IMG2} alt="Chú mèo SBF" />
             <div className="mini" style={{ left: '24px', top: '36px' }}>
               <b className="l">Ôi không,</b>
-              {' '}khoản chi 3.000.000 ₫ có thể làm mục tiêu Học phí chậm khoảng từ 10 đến 15 ngày. Nhưng vẫn có cách điều chỉnh.
+              {' '}bạn có thể thử một khoản chi trước khi quyết định. Kết quả phụ thuộc vào dữ liệu đã ghi nhận.
             </div>
             <div className="mini up" style={{ right: '24px', bottom: '56px' }}>
               <b className="l">Tuyệt vời!</b>
-              {' '}Khoản thu này có thể giúp Học phí đạt sớm hơn khoảng từ 5 đến 8 ngày.
+              {' '}một khoản thu dự kiến cũng có thể được thử mà không ghi vào lịch sử thật.
             </div>
           </div>
         </div>
@@ -90,7 +90,7 @@ export default function Landing() {
             <div className="card val col">
               <div className="ph ic2">icon</div>
               <h3>Hiểu từng khoản chi</h3>
-              <p className="mut">SBF đọc thông báo giao dịch mà bạn cho phép, rồi cho bạn biết khoản nào khác thường và vì sao.</p>
+              <p className="mut">Bạn nhập giao dịch thủ công; SBF phân tích khi có đủ lịch sử quan sát được.</p>
             </div>
             <div className="card val col">
               <div className="ph ic2">icon</div>
@@ -99,8 +99,8 @@ export default function Landing() {
             </div>
             <div className="card val col">
               <div className="ph ic2">icon</div>
-              <h3>Có mặt khi bạn cần</h3>
-              <p className="mut">SBF chỉ nhắc khi thật sự đáng chú ý, kèm vài gợi ý nhẹ nhàng để bạn điều chỉnh. Còn lại, SBF lặng lẽ ở bên.</p>
+              <h3>Xem khi bạn cần</h3>
+              <p className="mut">Mở báo cáo của từng giao dịch để xem mức khác biệt và tác động ước tính khi dữ liệu đủ.</p>
             </div>
           </div>
         </div>
@@ -112,13 +112,13 @@ export default function Landing() {
           <div className="stps">
             <div className="st">
               <div className="n">1</div>
-              <h4>Kết nối</h4>
-              <p className="mut" style={{ marginTop: '6px' }}>Bạn cho phép SBF đọc thông báo giao dịch từ những ứng dụng bạn chọn.</p>
+              <h4>Ghi giao dịch</h4>
+              <p className="mut" style={{ marginTop: '6px' }}>Bạn nhập số tiền, chiều tiền và ngày giao dịch vào lịch sử.</p>
             </div>
             <div className="st">
               <div className="n">2</div>
               <h4>Hiểu</h4>
-              <p className="mut" style={{ marginTop: '6px' }}>SBF cho bạn biết mỗi khoản chi ảnh hưởng thế nào đến mục tiêu của bạn.</p>
+              <p className="mut" style={{ marginTop: '6px' }}>SBF tạo báo cáo dựa trên lịch sử quan sát được khi đủ dữ liệu.</p>
             </div>
             <div className="st">
               <div className="n">3</div>
@@ -135,14 +135,14 @@ export default function Landing() {
             <div className="col" style={{ gap: '16px' }}>
               <span className="eb">Quyền riêng tư</span>
               <h2>Tiền của bạn, quyền của bạn</h2>
-              <p className="sub">SBF chỉ đọc những gì cần thiết để giúp bạn. Bạn luôn nắm quyền: ngắt kết nối hay xoá dữ liệu bất cứ lúc nào trong Cài đặt.</p>
+              <p className="sub">SBF chỉ lưu dữ liệu bạn nhập. Bạn có thể xoá lịch sử và mục tiêu trong Cài đặt.</p>
               <div className="rs">
-                <span className="chip">Ngắt kết nối bất cứ lúc nào</span>
+                <span className="chip">Không kết nối tài khoản ngân hàng</span>
                 <span className="chip">Xoá dữ liệu khi bạn muốn</span>
               </div>
             </div>
             <div className="card">
-              <h4>SBF chỉ đọc</h4>
+              <h4>Dữ liệu bạn nhập</h4>
               <div className="li y">
                 <b>✓</b>
                 <span>Số tiền của mỗi giao dịch</span>
@@ -156,7 +156,7 @@ export default function Landing() {
                 <span>Thời điểm giao dịch</span>
               </div>
               <div style={{ height: '1px', background: 'var(--deco)', margin: '16px 0' }}></div>
-              <h4>SBF không bao giờ đọc</h4>
+              <h4>SBF không yêu cầu</h4>
               <div className="li n">
                 <b>✕</b>
                 <span>Mật khẩu của bạn</span>
@@ -172,7 +172,7 @@ export default function Landing() {
             </div>
           </div>
         </div>
-        <div className="sec tinted">
+        <div className="sec tinted" id="faq">
           <span className="eb">Câu hỏi thường gặp</span>
           <h2 style={{ marginTop: '8px' }}>Bạn có thể đang thắc mắc</h2>
           <div className="faq">
@@ -195,7 +195,7 @@ export default function Landing() {
                 Tôi dùng iPhone hay Android đều được chứ?{' '}
                 <span>＋</span>
               </h4>
-              <p>Được. Với Android, bạn cấp quyền đọc thông báo. Với iPhone, bạn cài một lối tắt (Shortcut) rất nhanh.</p>
+              <p>Được. Phiên bản web chạy trong trình duyệt trên điện thoại hoặc máy tính; giao dịch được nhập thủ công.</p>
             </div>
           </div>
         </div>
@@ -220,13 +220,7 @@ export default function Landing() {
             </div>
             <div>
               <h4>Hỗ trợ</h4>
-              <a href="#">Câu hỏi thường gặp</a>
-              <a href="#">Liên hệ với SBF</a>
-            </div>
-            <div>
-              <h4>Pháp lý</h4>
-              <a href="#">Điều khoản sử dụng</a>
-              <a href="#">Chính sách quyền riêng tư</a>
+              <a href="#faq">Câu hỏi thường gặp</a>
             </div>
           </div>
           <div className="bt">

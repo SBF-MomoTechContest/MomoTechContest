@@ -4,16 +4,31 @@ import json
 
 import pytest
 from fastapi.testclient import TestClient
+from fastapi import Request
 
 from finpath import api
+from finpath.auth import Identity, current_identity
 from finpath.dashboard import CATALOG, LLMPlanner, RulePlanner, interpret_prompt
+from finpath.dashboard_design import LLMDesigner, RuleDesigner
+from finpath.prompt_analysis import LLMAnalyst, RuleAnalyst
 from finpath.query_templates import compile_query
+from finpath.report_view import CopyRequest, LLMCopywriter
 from finpath.store import SQLiteStore
 
 
 @pytest.fixture(autouse=True)
 def isolated_store(monkeypatch, tmp_path):
     monkeypatch.setattr(api, "store", SQLiteStore(str(tmp_path / "agent.db")))
+    monkeypatch.setattr(api, "configured_analyst", RuleAnalyst)
+    monkeypatch.setattr(api, "configured_planner", RulePlanner)
+    monkeypatch.setattr(api, "configured_designer", RuleDesigner)
+    def identity(request: Request):
+        if "/admin/" in request.url.path:
+            return Identity(sub=request.headers.get("x-test-admin", "contest-admin"), role="admin")
+        return Identity(sub=request.path_params.get("user_id", "contest-user"), role="user")
+    api.app.dependency_overrides[current_identity] = identity
+    yield
+    api.app.dependency_overrides.pop(current_identity, None)
 
 
 @pytest.mark.parametrize("prompt", [
@@ -24,9 +39,11 @@ def isolated_store(monkeypatch, tmp_path):
 ])
 def test_untrusted_prompt_never_reaches_planner(prompt):
     class NeverCall:
-        def plan(self, prompt, catalog):
+        def plan(self, analysis, catalog):
             raise AssertionError("planner was called")
-    assert interpret_prompt(prompt, NeverCall())["status"] == "forbidden"
+        def analyze(self, prompt):
+            raise AssertionError("analyst was called")
+    assert interpret_prompt(prompt, NeverCall(), analyst=NeverCall())["status"] == "forbidden"
 
 
 def test_query_compiler_only_uses_registered_identifiers_and_bound_values():
@@ -44,7 +61,7 @@ def test_query_compiler_only_uses_registered_identifiers_and_bound_values():
 
 def test_draft_survives_store_reopen_but_owner_cannot_be_switched(tmp_path):
     client = TestClient(api.app)
-    draft = client.post("/v1/demo/admin/dashboard/drafts", json={
+    draft = client.post("/v1/demo/admin/dashboard/drafts", headers={"x-test-admin": "admin-a"}, json={
         "prompt": "Thời gian phục hồi của nhóm nào?", "owner_id": "admin-a"}).json()
     assert draft["status"] == "draft"
     plan = {key: draft[key] for key in ("question", "metric", "cohort", "period_days", "comparison", "blocks")}
@@ -53,16 +70,16 @@ def test_draft_survives_store_reopen_but_owner_cannot_be_switched(tmp_path):
     assert api.store.draft(draft["draft_id"], "admin-a") == plan
     assert api.store.draft(draft["draft_id"], "admin-b") is None
     wrong = client.post("/v1/demo/admin/dashboard/confirm", json={
-        "draft_id": draft["draft_id"], "owner_id": "admin-b", "plan": plan})
+        "draft_id": draft["draft_id"], "owner_id": "admin-b", "plan": plan}, headers={"x-test-admin": "admin-b"})
     assert wrong.status_code == 404
     confirmed = client.post("/v1/demo/admin/dashboard/confirm", json={
-        "draft_id": draft["draft_id"], "owner_id": "admin-a", "plan": plan})
+        "draft_id": draft["draft_id"], "owner_id": "admin-a", "plan": plan}, headers={"x-test-admin": "admin-a"})
     assert confirmed.status_code == 200
     definition_id = confirmed.json()["definition"]["id"]
-    assert client.get(f"/v1/demo/admin/dashboard/{definition_id}", params={"owner_id": "admin-b"}).status_code == 404
+    assert client.get(f"/v1/demo/admin/dashboard/{definition_id}", headers={"x-test-admin": "admin-b"}).status_code == 404
 
 
-def test_llm_transport_keeps_question_in_user_role_and_rejects_sql(monkeypatch):
+def test_sql_model_receives_only_analysis_and_rejects_sql(monkeypatch):
     captured = {}
 
     class Response(io.BytesIO):
@@ -84,4 +101,167 @@ def test_llm_transport_keeps_question_in_user_role_and_rejects_sql(monkeypatch):
     with pytest.raises(ValueError, match="unapproved planner fields"):
         interpret_prompt(prompt, LLMPlanner("fake-token", "fake-model"))
     assert captured["payload"]["messages"][0]["role"] == "system"
-    assert captured["payload"]["messages"][1] == {"role": "user", "content": prompt}
+    assert captured["payload"]["messages"][1]["role"] == "user"
+    assert json.loads(captured["payload"]["messages"][1]["content"]) == {
+        "status": "ready", "intent": "recovery", "cohort_hint": "all", "period_days": 90}
+    assert prompt not in str(captured["payload"])
+
+
+def test_prompt_model_receives_only_local_signals_and_rejects_free_form_output(monkeypatch):
+    captured = {}
+
+    class Response(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            self.close()
+
+    def fake_open(request, timeout):
+        captured["payload"] = json.loads(request.data)
+        return Response(json.dumps({"choices": [{"message": {"content": json.dumps({
+            "status": "ready", "intent": "recovery", "cohort_hint": "all",
+            "period_days": 90, "sql": "DROP TABLE silver_reports"})}}]}).encode())
+
+    monkeypatch.setattr("finpath.prompt_analysis.urlopen", fake_open)
+    prompt = "Thời gian phục hồi theo nhóm"
+    with pytest.raises(ValueError):
+        interpret_prompt(prompt, RulePlanner(), analyst=LLMAnalyst("fake-token", "fake-model"))
+    assert json.loads(captured["payload"]["messages"][1]["content"]) == {
+        "status": "ready", "intent": "recovery", "cohort_hint": "all", "period_days": 90}
+    assert prompt not in str(captured["payload"])
+
+
+def test_sensitive_admin_prompt_never_reaches_external_models_or_storage(monkeypatch):
+    class NeverCall:
+        def analyze(self, prompt):
+            raise AssertionError("external analyst was called")
+        def plan(self, analysis, catalog):
+            raise AssertionError("SQL planner was called")
+
+    sensitive = "Thời gian phục hồi của 0901234567"
+    result = interpret_prompt(sensitive, NeverCall(), analyst=NeverCall())
+    assert result == {"status": "forbidden", "reason_code": "sensitive_identifier"}
+    assert api.store.draft("any", "demo-admin") is None
+
+
+def test_unknown_identifier_is_not_sent_or_saved_even_if_detector_misses_it(monkeypatch):
+    captured = {}
+
+    class Response(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            self.close()
+
+    def fake_open(request, timeout):
+        captured["payload"] = json.loads(request.data)
+        return Response(json.dumps({"choices": [{"message": {"content": json.dumps({
+            "status": "ready", "intent": "recovery", "cohort_hint": "all", "period_days": 90})}}]}).encode())
+
+    monkeypatch.setattr("finpath.prompt_analysis.urlopen", fake_open)
+    prompt = "Thời gian phục hồi cho mã riêng ZEBRA_SECRET_781"
+    result = interpret_prompt(prompt, RulePlanner(), analyst=LLMAnalyst("fake-token", "fake-model"))
+    assert result["status"] == "draft"
+    assert "ZEBRA_SECRET_781" not in str(captured["payload"])
+    assert "ZEBRA_SECRET_781" not in str(result)
+
+
+def test_confirm_rebuilds_question_instead_of_storing_admin_free_text():
+    client = TestClient(api.app)
+    draft = client.post("/v1/demo/admin/dashboard/drafts", json={
+        "prompt": "Thời gian phục hồi theo nhóm"}).json()
+    plan = {key: draft[key] for key in ("question", "metric", "cohort", "period_days", "comparison", "blocks")}
+    plan["question"] = "Sensitive customer memo ZEBRA_SECRET_781"
+    response = client.post("/v1/demo/admin/dashboard/confirm", json={
+        "draft_id": draft["draft_id"], "plan": plan})
+    assert response.status_code == 200
+    assert "ZEBRA_SECRET_781" not in str(response.json())
+    with api.store._connect() as db:
+        saved = db.execute("SELECT plan_json FROM gold_definitions WHERE id=?",
+                           (response.json()["definition"]["id"],)).fetchone()[0]
+    assert "ZEBRA_SECRET_781" not in saved
+
+
+def test_report_model_receives_no_financial_facts_or_identity(monkeypatch):
+    captured = {}
+
+    class Response(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            self.close()
+
+    def fake_open(request, timeout):
+        captured["payload"] = json.loads(request.data)
+        return Response(json.dumps({"choices": [{"message": {"content": '{"variant": 0}'}}]}).encode())
+
+    monkeypatch.setattr("finpath.report_view.urlopen", fake_open)
+    assert LLMCopywriter("fake-token", "fake-model").choose(CopyRequest(section="impact", tone="warm")) == 0
+    assert json.loads(captured["payload"]["messages"][1]["content"]) == {
+        "section": "impact", "tone": "warm"}
+
+
+def test_sql_model_cannot_change_analyzed_intent():
+    class WrongPlanner:
+        def plan(self, analysis, catalog):
+            return {"status": "draft", "metric": "anomaly_level", "cohort": "all",
+                    "period_days": 90, "comparison": None}
+
+    with pytest.raises(ValueError, match="does not match analyzed intent"):
+        interpret_prompt("Thời gian phục hồi theo nhóm", WrongPlanner())
+
+    class ChangedFilters:
+        def plan(self, analysis, catalog):
+            return {"status": "draft", "metric": "recovery_days", "cohort": "large_spend",
+                    "period_days": 365, "comparison": None}
+
+    with pytest.raises(ValueError, match="filters do not match analyzed intent"):
+        interpret_prompt("Thời gian phục hồi theo nhóm", ChangedFilters())
+
+
+def test_prompt_analysis_passes_structured_cohort_and_period():
+    analysis = RuleAnalyst().analyze("Thời gian phục hồi của nhóm không có mục tiêu trong 30 ngày")
+    assert analysis.intent == "recovery"
+    assert analysis.cohort_hint == "no_goal"
+    assert analysis.period_days == 30
+    draft = interpret_prompt("Thời gian phục hồi của nhóm không có mục tiêu trong 30 ngày", RulePlanner())
+    assert draft["plan"]["cohort"] == "no_goal"
+    assert draft["plan"]["period_days"] == 30
+
+
+def test_design_model_receives_only_validated_semantics_and_cannot_add_sql(monkeypatch):
+    captured = {}
+
+    class Response(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            self.close()
+
+    def fake_open(request, timeout):
+        captured["payload"] = json.loads(request.data)
+        return Response(json.dumps({"choices": [{"message": {"content": json.dumps({
+            "blocks": ["distribution"], "sql": "DROP TABLE silver_reports"})}}]}).encode())
+
+    monkeypatch.setattr("finpath.dashboard_design.urlopen", fake_open)
+    prompt = "Thời gian phục hồi theo nhóm"
+    with pytest.raises(ValueError, match="unapproved dashboard design fields"):
+        interpret_prompt(prompt, RulePlanner(), LLMDesigner("fake-token", "fake-model"))
+    user_payload = json.loads(captured["payload"]["messages"][1]["content"])
+    assert user_payload == {"semantic": {"metric": "recovery_days", "cohort": "all",
+                                           "period_days": 90, "comparison": None},
+                            "allowed_blocks": CATALOG["recovery_days"]["blocks"]}
+    assert prompt not in str(user_payload)
+
+
+def test_design_model_cannot_select_unapproved_block():
+    class BadDesigner:
+        def design(self, semantic, allowed_blocks):
+            return ["raw_transactions"]
+
+    with pytest.raises(ValueError, match="unsupported blocks"):
+        interpret_prompt("Thời gian phục hồi theo nhóm", RulePlanner(), BadDesigner())

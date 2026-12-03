@@ -216,6 +216,10 @@ tempCodeRunnerFile.py
 # PyPI configuration file
 .pypirc
 
+# Generated deployment model bundle (never commit joblib or checksum manifest).
+deploy/model_artifacts/*
+!deploy/model_artifacts/.gitkeep
+
 # Marimo
 marimo/_static/
 marimo/_lsp/

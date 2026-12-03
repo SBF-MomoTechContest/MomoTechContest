@@ -1,19 +1,33 @@
-# FinPath backend skeleton
+# FinPath backend
 
-Install: `py -m pip install -e ".[test]"` from `backend/`. Run: `py -m uvicorn finpath.api:app --reload`. Open `/docs` for the demo API.
+Ứng dụng cuộc thi dùng FastAPI, SQLite một instance, model inference từ artifact nội bộ và FE build cùng origin. Các route `/v1/demo` có xác thực bearer: user chỉ đọc và sửa dữ liệu của mình, admin chỉ thao tác dashboard tổng hợp. Tên route `demo` được giữ để phản ánh phạm vi cuộc thi.
 
-This is an intentionally limited first slice: SQLite-backed, unauthenticated demo routes under `/v1/demo`, a strict ML input/output contract, and a Medallion Gold registry. Set `FINPATH_DB_PATH` to a writable SQLite path; the default is `backend/data/finpath.db` relative to this file. The model agent should implement `ModelClient.analyze(ModelRequest) -> ModelResponse` in `finpath/ml.py` and assign the adapter to `api.model_client` at startup. Without it, report endpoints return HTTP 503. Confirmed dashboards save their approved template and Gold snapshot; unsupported metrics return 422. Do not expose demo routes or use real financial data in deployment. See `docs/BACKEND_ARCHITECTURE.md` and `docs/STORAGE_PROPOSAL.md` for module ownership and deployment gates.
+## Chạy local
 
-Set `FINPATH_LLM_API_KEY` and `FINPATH_LLM_MODEL` to use the optional JSON planning agent. Without both, the local rule planner supplies a repeatable demo. Agent output passes the semantic validator; the agent never executes queries.
+Từ gốc repository:
 
-User report response uses `frame_version`, `kind`, `label`, ordered `sections`, `coverage`, and `lineage`. Each section has a stable `id`, `heading`, machine `facts`, and short `narrative`. FE renders numbers from `facts` and hides absent sections; no free-form LLM text is rendered. Set `FINPATH_COPY_API_KEY` and `FINPATH_COPY_MODEL` to let the copy agent choose from approved variants by section and tone. The copy prompt contains only controlled enum tags. The API never sends raw notification, merchant or goal name to this agent. If the agent fails or returns anything other than variant 0/1, approved default copy is used.
+```powershell
+py -m pip install -e "./backend[test]" -e ./ml
+py backend/scripts/setup_local.py
+cd frontend
+npm ci
+npm run build
+cd ../backend
+py -m uvicorn finpath.serve:app --host 127.0.0.1 --port 8080
+```
 
-API mapping: history uses `GET /v1/demo/users/{user_id}/transactions`; goals use `PUT/GET /v1/demo/users/{user_id}/goal`; actual reports use `GET /v1/demo/users/{user_id}/transactions/{transaction_id}/report`; scenarios use `POST /v1/demo/users/{user_id}/scenarios/evaluate`. Report and scenario accept optional `tone=neutral|warm|concise`. Dashboard planning uses `POST /v1/demo/admin/dashboard/drafts` then `POST /v1/demo/admin/dashboard/confirm`; saved dashboards use `GET /v1/demo/admin/dashboard/{definition_id}`, defaults use `GET /v1/demo/admin/dashboards/default`. Routes remain demo only: there is no identity/authorization or complete immutable report store yet. Multi-event scenarios and absolute balance claims are not supported.
+`setup_local.py` tạo hai tài khoản thử nghiệm trong `.env` bị Git ignore và in mật khẩu một lần. Model cần hai artifact tại `ml/artifacts/v1_behavior_direction/final_conformal_bundle.joblib` và `ml/artifacts/v2_forecast/forecast_bundle.joblib`. Chạy `py ml/scripts/export_deploy_artifacts.py --output deploy/model_artifacts` để tạo bundle có manifest checksum cho container.
 
-For a bounded CoFinFAD smoke import, run `py -m finpath.cofinfad --customer-id 93716481 --limit 50 --db data/cofinfad_smoke.db` from `backend/`. The importer reads the local `ml/data/raw/transactions_data.csv`, never downloads data or modifies `ml/`, and skips `Transfer` because its direction is unknown. The dataset amount has no VND conversion. Keep this database local and ignored by Git. Run `py -m pytest tests -q -p no:cacheprovider` for repeatable contract and storage tests.
+FE dev: `npm run dev -- --host 127.0.0.1` trong `frontend/`, backend: `py -m uvicorn finpath.api:app --host 127.0.0.1 --port 8000` trong `backend/`. Vite proxy `/api` tới backend. Bản build production dùng `finpath.serve:app` ở cổng 8080 và `/api/health`.
 
-Gold refresh worker entry point: `py -m finpath.medallion --db data/finpath.db`. Schedule it after Silver report updates or periodically; a dashboard read also checks revision and a one-hour age limit. This local worker has no queue, distributed lock or admin authentication yet.
+Chạy `py -m pytest backend/tests ml/tests -q -p no:cacheprovider` từ gốc repository. Các test artifact thật tự skip nếu chưa có artifact.
 
-The agent workflow, injection boundaries, semantic SQL templates and dashboard spec are documented in `docs/DYNAMIC_DASHBOARD_ARCHITECTURE.md`. Drafts are stored with owner ID and one-hour expiry. Only recovery and anomaly metrics have approved Gold templates; other metrics return 422 at confirmation until their Silver events and templates exist.
+## Luồng dữ liệu và an toàn
 
-PostgreSQL deployment schema, RLS and role grants are in `backend/migrations/001_medallion.sql`; the rollback-only privilege smoke script is `backend/migrations/security_smoke.sql`. See `docs/DB_SECURITY_MODEL.md` before using either. SQLite remains the only adapter wired to the demo API; PostgreSQL authorization is not active until a Postgres adapter and authenticated identity are connected.
+- Bronze giữ envelope giao dịch đã chuẩn hoá; Silver giữ facts của report thật; Gold lưu dashboard theo template SQL cố định và revision. Một dashboard được refresh khi dữ liệu Silver đổi hoặc snapshot quá một giờ.
+- Câu hỏi admin được kiểm tra injection/PII trước khi model phân tích. Model chỉ nhận intent, metric, cohort, thời gian hoặc enum copy. Không gửi giao dịch, tên mục tiêu, ID người dùng hay số liệu cá nhân ra model ngoài.
+- Admin xác nhận đúng plan đã lưu trong draft. Server chỉ biên dịch query từ allowlist và dùng tham số, không chạy SQL do model sinh. Toàn bộ snapshot bị chặn khi một ô có ít hơn 50 người.
+- Report có frame cố định và facts có schema. LLM chỉ chọn một trong hai câu đã duyệt cho từng section, không tạo số liệu hoặc lời khuyên tự do. Trường không có dữ liệu bị ẩn.
+- Tài khoản dùng PBKDF2, token HMAC có hạn 8 giờ, phân quyền tại API; login bị giới hạn 5 lần sai trong 60 giây theo nguồn và định danh.
+
+Giới hạn hiện tại: một user và một admin thử nghiệm, nhập giao dịch thủ công, một mục tiêu, SQLite một instance. Model v2 không ước lượng ngày hoàn thành mục tiêu; legacy metric `recovery_days` không có sự kiện mới nên dashboard đó sẽ trống. Docker CLI có nhưng cần Docker daemon để build; xem [hướng dẫn triển khai](../deploy/README.md).

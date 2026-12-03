@@ -38,8 +38,6 @@ class CopyRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     section: Literal["unusual", "impact", "recovery", "goal", "action"]
     tone: Literal["neutral", "warm", "concise"] = "neutral"
-    status: Literal["ready", "insufficient_data"]
-    anomaly_level: Literal["low", "medium", "high"] | None = None
 
 
 class Copywriter(Protocol):
@@ -64,7 +62,8 @@ class LLMCopywriter:
 
 
 def configured_copywriter() -> Copywriter | None:
-    key, model = os.getenv("FINPATH_COPY_API_KEY"), os.getenv("FINPATH_COPY_MODEL")
+    key = os.getenv("FINPATH_REPORT_API_KEY") or os.getenv("FINPATH_COPY_API_KEY")
+    model = os.getenv("FINPATH_REPORT_MODEL") or os.getenv("FINPATH_COPY_MODEL")
     return LLMCopywriter(key, model) if key and model else None
 
 
@@ -72,32 +71,54 @@ def report_frame(request: ModelRequest, result: ModelResponse, copywriter: Copyw
                  tone: Literal["neutral", "warm", "concise"] = "neutral") -> dict:
     if request.request_id != result.request_id:
         raise ValueError("report mismatch")
-    facts = {
-        "unusual": {"anomaly_level": result.anomaly_level, "personal_percentile": result.personal_percentile},
-        "impact": {"affected_days_range": result.affected_days_range.model_dump() if result.affected_days_range else None},
-        "recovery": {"recovery_weeks_range": result.recovery_weeks_range.model_dump() if result.recovery_weeks_range else None},
-        "goal": {"name": request.goal.name, "monthly_capacity_before": result.monthly_goal_capacity_before,
-                 "monthly_capacity_after": result.monthly_goal_capacity_after}
-                 if request.goal and result.monthly_goal_capacity_before is not None and
-                 result.monthly_goal_capacity_after is not None else None,
-        "action": {"action_code": "REVIEW_FLEXIBLE_SPENDING"} if result.status == "ready" and result.affected_days_range else None,
-    }
+    if result.schema_version == "2.0":
+        facts = {
+            "unusual": result.behavior.model_dump() if result.behavior else None,
+            "impact": result.impact.model_dump() if result.impact else None,
+            "recovery": None,
+            "goal": None,
+            "action": result.action_plan.model_dump() if result.action_plan else None,
+        }
+        headings = {
+            **HEADINGS,
+            "unusual": "So với thói quen",
+            "impact": "Tác động quan sát được",
+            "action": "Một cách tự cân đối",
+        }
+        default_copy = {
+            **DEFAULT_COPY,
+            "unusual": "Khoản này được so với lịch sử giao dịch đã quan sát.",
+            "impact": "Tác động được tính theo nhịp chi dự kiến trong 7, 14 và 30 ngày.",
+            "action": "Đây là mức tham chiếu nếu bạn muốn tự cân đối lại khoản chi.",
+        }
+    else:
+        facts = {
+            "unusual": {"anomaly_level": result.anomaly_level, "personal_percentile": result.personal_percentile},
+            "impact": {"affected_days_range": result.affected_days_range.model_dump() if result.affected_days_range else None},
+            "recovery": {"recovery_weeks_range": result.recovery_weeks_range.model_dump() if result.recovery_weeks_range else None},
+            "goal": {"name": request.goal.name, "monthly_capacity_before": result.monthly_goal_capacity_before,
+                     "monthly_capacity_after": result.monthly_goal_capacity_after}
+                     if request.goal and result.monthly_goal_capacity_before is not None and
+                     result.monthly_goal_capacity_after is not None else None,
+            "action": {"action_code": "REVIEW_FLEXIBLE_SPENDING"} if result.status == "ready" and result.affected_days_range else None,
+        }
+        headings = HEADINGS
+        default_copy = DEFAULT_COPY
     sections = []
     for section in SECTION_ORDER:
         data = facts[section]
         if data is None or (section != "action" and all(value is None for value in data.values())):
             continue
-        fallback = DEFAULT_COPY[section] if result.status == "ready" else UNAVAILABLE
+        fallback = default_copy[section] if result.status == "ready" else UNAVAILABLE
         narrative = fallback
         if copywriter and result.status == "ready":
             try:
-                variant = copywriter.choose(CopyRequest(section=section, tone=tone, status=result.status,
-                                                       anomaly_level=result.anomaly_level))
+                variant = copywriter.choose(CopyRequest(section=section, tone=tone))
                 if type(variant) is int and variant in (0, 1):
                     narrative = COPY_VARIANTS[section][variant]
             except (ValueError, KeyError, TimeoutError, OSError):
                 pass
-        sections.append({"id": section, "heading": HEADINGS[section], "facts": data, "narrative": narrative})
+        sections.append({"id": section, "heading": headings[section], "facts": data, "narrative": narrative})
     return {"frame_version": "1.0", "kind": request.kind,
             "label": "Kịch bản dự tính" if request.kind == "hypothetical" else "Báo cáo giao dịch",
             "status": result.status, "sections": sections,
@@ -105,4 +126,6 @@ def report_frame(request: ModelRequest, result: ModelResponse, copywriter: Copyw
                          "data_window_days": result.data_window_days,
                          "note": "Ước tính từ giao dịch quan sát được; có thể thiếu tài khoản hoặc tiền mặt."},
             "lineage": {"transaction_id": request.candidate.id, "model_version": result.model_version,
-                        "feature_version": result.feature_version, "policy_version": "report-v1"}}
+                        "feature_version": result.feature_version,
+                        "policy_version": result.alert_decision.policy_version if result.alert_decision else "report-v1",
+                        "model_latency_ms": result.latency_ms}}

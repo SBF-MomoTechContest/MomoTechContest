@@ -8,7 +8,7 @@ import { mockLoginResponse } from '../mocks/authMock.js'
 const SESSION_KEY = 'sbf_session'
 const ONBOARDED_KEY = 'sbf_onboarded'
 
-/** Phiên đăng nhập hiện tại, hoặc null. Dạng: { token, role: 'user' | 'admin', name } */
+/** Phiên đăng nhập hiện tại, hoặc null. Dạng: { token, role, name, user_id } */
 export function getSession() {
   try {
     return JSON.parse(localStorage.getItem(SESSION_KEY))

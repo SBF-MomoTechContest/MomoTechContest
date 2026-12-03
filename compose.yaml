@@ -1,0 +1,23 @@
+services:
+  app:
+    build: .
+    env_file:
+      - path: .env
+        format: raw
+    environment:
+      FINPATH_DB_PATH: /data/finpath.db
+      FINPATH_ML_ENABLED: "true"
+      FINPATH_MODEL_DIR: /app/models
+      FINPATH_MODEL_MANIFEST_PATH: /app/models/manifest.json
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - finpath-data:/data
+      - ./deploy/model_artifacts:/app/models:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+volumes:
+  finpath-data:

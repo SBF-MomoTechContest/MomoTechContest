@@ -1,6 +1,7 @@
 """Persistence port and SQLite adapter for the first single-process deployment."""
 import sqlite3
 import json
+from contextlib import contextmanager
 from datetime import timedelta, timezone
 from datetime import datetime
 from pathlib import Path
@@ -74,10 +75,15 @@ class SQLiteStore:
                 );
             """)
 
+    @contextmanager
     def _connect(self):
         db = sqlite3.connect(self.path, timeout=10)
         db.row_factory = sqlite3.Row
-        return db
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
 
     def ingest(self, transaction: Transaction, key: str) -> tuple[str, bool]:
         with self._connect() as db:
@@ -129,10 +135,28 @@ class SQLiteStore:
             db.execute("""INSERT INTO goals(user_id,payload) VALUES (?,?)
                 ON CONFLICT(user_id) DO UPDATE SET payload=excluded.payload""", (user_id, goal.model_dump_json()))
 
+    def create_goal(self, user_id: str, goal: GoalContext) -> bool:
+        with self._connect() as db:
+            return bool(db.execute("INSERT OR IGNORE INTO goals(user_id,payload) VALUES (?,?)",
+                                   (user_id, goal.model_dump_json())).rowcount)
+
     def goal(self, user_id: str) -> GoalContext | None:
         with self._connect() as db:
             row = db.execute("SELECT payload FROM goals WHERE user_id=?", (user_id,)).fetchone()
         return GoalContext.model_validate_json(row["payload"]) if row else None
+
+    def delete_goal(self, user_id: str) -> None:
+        with self._connect() as db:
+            db.execute("DELETE FROM goals WHERE user_id=?", (user_id,))
+
+    def delete_user_data(self, user_id: str) -> None:
+        with self._connect() as db:
+            db.execute("DELETE FROM bronze_events WHERE user_id=?", (user_id,))
+            db.execute("DELETE FROM transactions WHERE user_id=?", (user_id,))
+            db.execute("DELETE FROM goals WHERE user_id=?", (user_id,))
+            removed = db.execute("DELETE FROM silver_reports WHERE user_id=?", (user_id,)).rowcount
+            if removed:
+                db.execute("UPDATE medallion_state SET silver_revision=silver_revision+1 WHERE id=1")
 
     def publish_report(self, **kwargs) -> bool:
         from .medallion import publish_silver_report

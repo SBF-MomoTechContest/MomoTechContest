@@ -87,8 +87,6 @@ export default function LoginAdmin() {
               <button type="submit" className="btn lg w" disabled={loading}>
                 {loading ? 'Đang đăng nhập…' : 'Đăng nhập'}
               </button>
-              <div className="div">hoặc</div>
-              <a className="btn s lg w" href="#">Đăng nhập bằng SSO công ty</a>
               <p className="sm mut" style={{ marginTop: 18 }}>
                 Tài khoản quản trị do quản trị hệ thống cấp. Nếu bạn quên mật khẩu, hãy liên hệ quản trị hệ thống của công ty.
               </p>

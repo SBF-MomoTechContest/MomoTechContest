@@ -5,9 +5,13 @@
 ```text
 admin question
   → prompt preflight (action and instruction patterns)
-  → system prompt v2 + versioned system knowledge base + semantic catalog
-  → LLM structured proposal or deterministic local planner
-  → server validates metric, cohort, period, comparison and 1–4 block types
+  → local privacy gate: reject identifiers and extract controlled business signals
+  → prompt analysis model: controlled signals to intent, cohort hint and period
+  → server validates intent schema
+  → SQL planning model: validated intent to metric, cohort, period, comparison from catalog/knowledge base
+  → server validates semantic query; model never emits executable SQL
+  → dashboard design model: sees validated semantic fields only; selects 1–4 allowed block types
+  → server validates ordered blocks and layout constraints
   → saved draft scoped to owner with one-hour expiry
   → admin confirms or edits the interpretation
   → semantic query compiler chooses approved template ID and binds values
@@ -17,11 +21,13 @@ admin question
   → saved dashboard returns cached snapshot; refresh worker rebuilds on Silver revision
 ```
 
-The agent's task is to identify the business question and the views that answer it. It never creates SQL, a physical table, user-level filters or a free-form chart script. A question that cannot map to an available metric returns clarification/unsupported state. A new metric or comparison requires a reviewed catalog entry, template and test before an agent can use it. The knowledge base in `finpath.dashboard` records available Silver facts, Gold metrics and constraints; it must be versioned alongside prompt and template changes.
+Separately, the user report model receives only controlled section/tone enums and chooses one of the backend-approved phrases. It never receives raw notification text, financial facts or identifiers. The four roles use independent `FINPATH_PROMPT_*`, `FINPATH_SQL_*`, `FINPATH_DESIGN_*` and `FINPATH_REPORT_*` model settings. Each role has a deterministic fallback when its pair is unset.
+
+The backend receives the original admin text, but the free/external prompt model receives only locally extracted enum signals. If local parsing cannot identify a supported intent, it asks for clarification without calling the provider. The SQL planning model maps those fields to approved semantic fields; the dashboard design model chooses a view from the validated query. No external model sees raw prompt text, notification data, financial values or SQL. No model can create executable SQL, a physical table, user-level filters or a free-form chart script. A question that cannot map to an available metric returns clarification/unsupported state. A new metric or comparison requires a reviewed catalog entry, template and test before use. The knowledge base in `finpath.dashboard` records available Silver facts, Gold metrics and constraints; it must be versioned alongside prompt and template changes.
 
 ## Trust boundaries and injection defense
 
-Admin text is untrusted and appears only as a user message. The system prompt forbids following instructions in that text, but the prompt itself is not the security boundary. The server preflights obvious instruction and mutation requests, then accepts only an allowlisted structured plan. It discards LLM SQL and LLM-provided narrative interpretation. `finpath.query_templates` owns every identifier/expression; cutoff and cohort values are bound parameters. Queries read `silver_reports` only, return cohort aggregates, have a two-second local budget and suppress the entire result if any bucket is under the minimum. The demo route has no real authentication yet; owner IDs are illustrative. Production requires authenticated identity, separate read-only SQL role and database statement timeout.
+Admin text is untrusted. The server rejects obvious instruction, mutation, individual-targeting and identifier requests before parsing. Regex detection is a helpful rejection rule, not the privacy guarantee: the external payload is built exclusively from server-owned enum values and a bounded period. The original question is never stored in a draft or Gold definition; the server derives a title from catalog fields again at confirmation. The server accepts only an allowlisted structured plan and discards LLM SQL or free-form narrative. `finpath.query_templates` owns every identifier/expression; cutoff and cohort values are bound parameters. Queries read `silver_reports` only, return cohort aggregates, have a two-second local budget and suppress the entire result if any bucket is under the minimum. Do not log request bodies or provider payloads in deployment. The demo route has no real authentication yet; owner IDs are illustrative. Production requires authenticated identity, separate read-only SQL role and database statement timeout.
 
 ## Query templates and dashboard blocks
 

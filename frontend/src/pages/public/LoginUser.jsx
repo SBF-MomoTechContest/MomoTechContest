@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import logo from '../../assets/sbf/logo.png'
 import { USE_MOCK } from '../../config/env.js'
-import { isOnboarded, login } from '../../services/authService.js'
+import { login } from '../../services/authService.js'
 
 // Chuyển từ SBF_Landing_Login_Lowfi.html (mục L2 — Đăng nhập người dùng), có form chạy thật.
 // Đăng nhập xong: người mới vào luồng bắt đầu, người cũ vào Tổng quan. Đăng ký, quên mật khẩu: làm sau.
@@ -29,7 +29,7 @@ export default function LoginUser() {
     try {
       const session = await login({ role: 'user', identifier: phone.trim(), password })
       const next = params.get('next')
-      const target = next && next.startsWith('/user') ? next : isOnboarded() ? '/user' : '/user/bat-dau/1'
+      const target = next && next.startsWith('/user') ? next : '/user'
       navigate(target, { replace: true })
       return session
     } catch {
@@ -91,7 +91,7 @@ export default function LoginUser() {
                 <span className="chk" style={{ cursor: 'pointer' }} onClick={() => setRemember((r) => !r)}>
                   <i style={{ background: remember ? 'var(--navy)' : 'transparent' }}></i> Ghi nhớ tôi
                 </span>
-                <a className="sm" href="#">Quên mật khẩu?</a>
+                <span className="sm mut">Tài khoản thử nghiệm do quản trị hệ thống cấp.</span>
               </div>
               {error && (
                 <p className="sm" style={{ color: 'var(--red2)', marginBottom: 12 }}>
@@ -101,11 +101,6 @@ export default function LoginUser() {
               <button type="submit" className="btn lg w" disabled={loading}>
                 {loading ? 'Đang đăng nhập…' : 'Đăng nhập'}
               </button>
-              <div className="div">hoặc</div>
-              <p className="sm" style={{ textAlign: 'center' }}>
-                Chưa có tài khoản?{' '}
-                <a href="#" style={{ textDecoration: 'underline', fontWeight: 500 }}>Đăng ký</a>
-              </p>
               <div className="note">SBF không bao giờ hỏi mật khẩu hay mã OTP ngân hàng của bạn.</div>
               {USE_MOCK && (
                 <div className="note">Chế độ demo: chưa nối BE, nhập gì cũng vào được.</div>

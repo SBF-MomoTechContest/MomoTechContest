@@ -8,4 +8,12 @@ const apiClient = axios.create({
   timeout: 15000,
 })
 
+apiClient.interceptors.request.use((request) => {
+  try {
+    const token = JSON.parse(localStorage.getItem('sbf_session') || 'null')?.token
+    if (token) request.headers.Authorization = `Bearer ${token}`
+  } catch { /* Invalid local state is handled by the route guard. */ }
+  return request
+})
+
 export default apiClient

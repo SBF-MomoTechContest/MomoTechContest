@@ -38,13 +38,15 @@ def _coverage(history_count: int, span_days: int) -> str:
 
 def _normalize_history(history: pd.DataFrame) -> pd.DataFrame:
     frame = history.copy()
+    if frame.empty and not set(frame.columns):
+        frame = pd.DataFrame(columns=["date", "amount", "direction"])
     if "date" not in frame and "occurred_at" in frame:
         frame["date"] = frame["occurred_at"]
     required = {"date", "amount", "direction"}
     missing = required.difference(frame.columns)
     if missing:
         raise ValueError(f"History missing columns: {sorted(missing)}")
-    frame["date"] = pd.to_datetime(frame["date"], errors="raise")
+    frame["date"] = pd.to_datetime(frame["date"], errors="raise", utc=True)
     frame = frame.loc[frame["direction"].isin(["in", "out"])].copy()
     frame["customer_id"] = 0
     return frame.sort_values("date", kind="stable").reset_index(drop=True)

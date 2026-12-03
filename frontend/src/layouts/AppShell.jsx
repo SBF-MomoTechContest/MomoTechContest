@@ -4,12 +4,14 @@ import { APPS } from '../config/apps.js'
 import { MODAL_PARENT } from '../config/modals.js'
 import useScreenLinks from '../hooks/useScreenLinks.js'
 import { logout, markOnboarded } from '../services/authService.js'
+import { LIVE_COMPONENTS } from '../live/routes.js'
 
 // Khung chung cho mọi màn hình: thanh bên + thanh trên + nội dung.
 // Class CSS (frame, side, nav, top, main...) lấy từ wireframe đã duyệt, nằm trong src/styles/sbf-*.css.
 export default function AppShell({ app, screen }) {
   const cfg = APPS[app]
-  const { Component } = screen
+  const Live = LIVE_COMPONENTS[`${app}:${screen.id}`]
+  const Component = Live || screen.Component
   const [params] = useSearchParams()
 
   // Hộp thoại: hiện đè lên trang gốc (xem src/config/modals.js)
@@ -41,7 +43,7 @@ export default function AppShell({ app, screen }) {
     return (
       <div className={scopeClass} ref={rootRef} {...linkHandlers}>
         <div className="frame plain">
-          <Component />
+          <div data-live={Live ? '' : undefined}><Component /></div>
         </div>
       </div>
     )
@@ -81,7 +83,7 @@ export default function AppShell({ app, screen }) {
           </header>
           <main className="main">
             {Parent && <Parent />}
-            <Component />
+            <div data-live={Live ? '' : undefined}><Component /></div>
             {cfg.footer && <p className="foot">{cfg.footer}</p>}
           </main>
         </div>

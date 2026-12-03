@@ -3,12 +3,16 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from fastapi.testclient import TestClient
+from fastapi import Request
 
-from finpath.dashboard import CATALOG, RulePlanner, build_spec, validate_plan
+from finpath.dashboard import CATALOG, RulePlanner, build_spec, interpret_prompt, validate_plan
+from finpath.dashboard_design import RuleDesigner
+from finpath.prompt_analysis import RuleAnalyst
 from finpath.domain import Transaction
 from finpath.ml import GoalContext, ModelResponse, build_request, create_report
 from finpath.report_view import report_frame
 from finpath import api
+from finpath.auth import Identity, current_identity
 from finpath.store import SQLiteStore
 from finpath.medallion import ensure_default_definitions, publish_silver_report, refresh_gold, refresh_registered_gold, save_definition
 
@@ -16,6 +20,17 @@ from finpath.medallion import ensure_default_definitions, publish_silver_report,
 @pytest.fixture(autouse=True)
 def isolated_store(monkeypatch, tmp_path):
     monkeypatch.setattr(api, "store", SQLiteStore(str(tmp_path / "finpath.db")))
+    monkeypatch.setattr(api, "configured_analyst", RuleAnalyst)
+    monkeypatch.setattr(api, "configured_planner", RulePlanner)
+    monkeypatch.setattr(api, "configured_designer", RuleDesigner)
+    monkeypatch.setattr(api, "configured_copywriter", lambda: None)
+    def identity(request: Request):
+        if "/admin/" in request.url.path:
+            return Identity(sub="contest-admin", role="admin")
+        return Identity(sub=request.path_params.get("user_id", "contest-user"), role="user")
+    api.app.dependency_overrides[current_identity] = identity
+    yield
+    api.app.dependency_overrides.pop(current_identity, None)
 
 
 def test_candidate_is_excluded_from_its_own_baseline():
@@ -79,9 +94,9 @@ def test_report_frame_keeps_fixed_sections_and_rejects_injected_copy():
 
 
 def test_dashboard_plan_never_accepts_agent_sql_or_small_cells():
-    proposal = RulePlanner().plan("Thời gian phục hồi của nhóm nào?", CATALOG)
+    proposal = interpret_prompt("Thời gian phục hồi của nhóm nào?", RulePlanner())
     assert proposal["status"] == "draft"
-    plan = {key: proposal[key] for key in ("question", "metric", "cohort", "period_days", "comparison", "blocks")}
+    plan = proposal["plan"]
     with pytest.raises(ValueError):
         validate_plan({**plan, "metric": "raw_notifications"})
     assert build_spec(plan, {"cohort_count": 100, "cells": [{"count": 20}]})["status"] == "suppressed"
@@ -156,7 +171,9 @@ def test_concurrent_retry_creates_one_transaction(tmp_path):
     assert len(store.transactions("owner")) == 1
 
 
-def test_report_without_model_is_explicitly_unavailable():
+def test_report_without_model_is_explicitly_unavailable(monkeypatch):
+    from finpath.ml import UnconfiguredModelClient
+    monkeypatch.setattr(api, "model_client", UnconfiguredModelClient())
     client = TestClient(api.app)
     response = client.post("/v1/demo/users/no-model/scenarios/evaluate", json={
         "amount": 500, "direction": "out", "occurred_at": datetime.now(timezone.utc).isoformat()})

@@ -12,7 +12,7 @@ export const APPS = {
     brandSmall: null,
     tagline: 'Hiểu hôm nay. Vững ngày mai.',
     avatar: 'AN',
-    topRight: 'Chuông thông báo',
+    topRight: 'Tài khoản thử nghiệm',
     footer: null,
     nav: [
       { key: 'home', label: 'Tổng quan', to: '/user' },

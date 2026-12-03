@@ -32,6 +32,7 @@ export default function useScreenLinks(rootRef, app, screenId) {
     root.querySelectorAll('[data-link]').forEach((el) => el.removeAttribute('data-link'))
     root.querySelectorAll(CANDIDATES).forEach((el) => {
       if (el.closest('.side')) return
+      if (el.closest('[data-live]')) return
       const to = findLink(links, el)
       if (to) {
         el.setAttribute('data-link', to)
@@ -43,6 +44,7 @@ export default function useScreenLinks(rootRef, app, screenId) {
   }, [app, screenId])
 
   const go = (event) => {
+    if (event.target.closest('[data-live]')) return
     if (event.target.closest('a')) return // liên kết thật (thanh bên) tự xử lý
     let el = event.target
     while (el && el !== event.currentTarget) {
