@@ -4,7 +4,7 @@ services:
     runtime: docker
     plan: free
     region: singapore
-    branch: app-final
+    branch: main
     healthCheckPath: /api/health
     envVars:
       - key: FINPATH_DATABASE_URL
