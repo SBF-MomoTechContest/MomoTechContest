@@ -48,7 +48,8 @@ def main() -> None:
     with psycopg.connect(owner_url, connect_timeout=10) as db:
         exists = db.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (ROLE,)).fetchone()
         if not exists:
-            db.execute(sql.SQL("CREATE ROLE {} LOGIN PASSWORD %s").format(sql.Identifier(ROLE)), (runtime_password,))
+            db.execute(sql.SQL("CREATE ROLE {} LOGIN PASSWORD {}").format(
+                sql.Identifier(ROLE), sql.Literal(runtime_password)))
         else:
             # Do not rotate an existing credential implicitly.
             print("Runtime role exists; keeping its current password.")
