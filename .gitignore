@@ -218,9 +218,11 @@ tempCodeRunnerFile.py
 # PyPI configuration file
 .pypirc
 
-# Generated deployment model bundle (never commit joblib or checksum manifest).
+# Deploy only the two pinned model files; keep other generated artifacts ignored.
 deploy/model_artifacts/*
 !deploy/model_artifacts/.gitkeep
+!deploy/model_artifacts/behavior.joblib
+!deploy/model_artifacts/forecast.joblib
 
 # Marimo
 marimo/_static/
