@@ -167,7 +167,7 @@ export function UserSettings() {
   return <div className="col" style={{ gap: 18 }}><h2>Cài đặt</h2><div className="card"><h3>Dữ liệu cá nhân</h3><p>Tài khoản: {getSession()?.name}. Bản thi lưu giao dịch chuẩn hoá và một mục tiêu; không lưu OTP hay mật khẩu ngân hàng.</p><button className="btn s" onClick={erase}>Xoá dữ liệu của tôi</button>{message && <p role="status">{message}</p>}</div></div>
 }
 
-const METRIC_LABELS = { impact_score: 'Áp lực so với nhịp chi tiêu dự kiến', anomaly_level: 'Mức khác thường so với thói quen', recovery_days: 'Thời gian phục hồi' }
+const METRIC_LABELS = { impact_score: 'Áp lực so với nhịp chi tiêu dự kiến', anomaly_level: 'Mức khác thường so với thói quen', recovery_days: 'Thời gian phục hồi', high_impact_rate_by_group: 'Tỷ lệ khoản chi áp lực cao theo nhóm' }
 const COHORT_LABELS = { all: 'tất cả người dùng', large_spend: 'khoản chi lớn', has_goal: 'người có mục tiêu', no_goal: 'người chưa có mục tiêu' }
 const BLOCK_LABELS = { distribution: 'Phân bố', kpi: 'Chỉ số tổng hợp', cohort_bar: 'So sánh nhóm', time_series: 'Theo thời gian' }
 
@@ -207,7 +207,7 @@ export function AdminConfirm() {
   const [busy, setBusy] = useState(false)
   async function submit() { setBusy(true); setError(''); try { const result = await confirmDashboard(draft); navigate(`/admin/tao-dashboard/ket-qua?id=${result.definition.id}`) } catch (err) { setError(messageOf(err)) } finally { setBusy(false) } }
   if (!draft) return <div className="card">Chưa có câu hỏi. <Link to="/admin/tao-dashboard">Bắt đầu tạo dashboard</Link></div>
-  return <div className="col" style={{ gap: 18 }}><h2>Xác nhận cách hiểu</h2><div className="card col" style={{ gap: 12 }}><h3>{draft.question}</h3><p>{draft.interpretation}</p><p>Chỉ số: <b>{METRIC_LABELS[draft.metric] || draft.metric}</b> · nhóm: <b>{COHORT_LABELS[draft.cohort] || draft.cohort}</b> · thời gian: <b>{draft.period_days} ngày</b></p><p>Khối hiển thị: {draft.blocks.map((block) => BLOCK_LABELS[block] || block).join(', ')}</p><p className="sm mut">BE chỉ dùng SQL template đã duyệt và kiểm tra ngưỡng nhóm trước khi trả dữ liệu.</p><div className="rs"><button className="btn" onClick={submit} disabled={busy}>{busy ? 'Đang dựng…' : 'Dựng dashboard'}</button><Link className="btn s" to="/admin/tao-dashboard">Sửa câu hỏi</Link></div>{error && <p role="alert">{error}</p>}</div></div>
+  return <div className="col" style={{ gap: 18 }}><h2>Xác nhận cách hiểu</h2><div className="card col" style={{ gap: 12 }}><h3>{draft.question}</h3><p>{draft.interpretation}</p><p>Chỉ số: <b>{METRIC_LABELS[draft.metric] || draft.metric}</b> · phạm vi: <b>{draft.metric === 'high_impact_rate_by_group' ? 'so sánh bốn nhóm' : COHORT_LABELS[draft.cohort] || draft.cohort}</b> · thời gian: <b>{draft.period_days} ngày</b></p><p>Khối hiển thị: {draft.blocks.map((block) => BLOCK_LABELS[block] || block).join(', ')}</p><p className="sm mut">BE chỉ dùng SQL template đã duyệt và kiểm tra ngưỡng nhóm trước khi trả dữ liệu.</p><div className="rs"><button className="btn" onClick={submit} disabled={busy}>{busy ? 'Đang dựng…' : 'Dựng dashboard'}</button><Link className="btn s" to="/admin/tao-dashboard">Sửa câu hỏi</Link></div>{error && <p role="alert">{error}</p>}</div></div>
 }
 
 export function AdminResult() {

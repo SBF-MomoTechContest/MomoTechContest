@@ -19,6 +19,10 @@ METRICS = {
         "bucket": "anomaly_level",
         "present": "anomaly_level IS NOT NULL",
     },
+    "high_impact_rate_by_group": {
+        "id": "high_impact_goal_amount_v1",
+        "present": "impact_score IS NOT NULL",
+    },
 }
 COHORTS = {
     "all": ("1=1", ()),
@@ -52,13 +56,25 @@ def compile_query(metric: str, cohort: str, period_days: int, now: datetime,
              " AND user_id LIKE ?" if dataset == "synthetic" else "")
     where = f"occurred_at >= ? AND {condition} AND {item['present']}{scope}"
     cutoff = (now - timedelta(days=period_days)).astimezone(timezone.utc).isoformat()
+    parameters = (cutoff, *values, *(("demo-cohort-v4-%",) if dataset == "synthetic" else
+                                    ("demo-cohort-%",) if dataset == "live" else ()))
+    if metric == "high_impact_rate_by_group":
+        if cohort != "all":
+            raise ValueError("group comparison requires all cohorts")
+        group_sql = ("SELECT has_goal, CASE WHEN amount >= 3000000 THEN 1 ELSE 0 END AS large_spend, "
+                     "COUNT(DISTINCT user_id) AS cohort_count, COUNT(*) AS event_count, "
+                     "COUNT(DISTINCT CASE WHEN impact_score >= 0.66 THEN user_id END) AS high_users, "
+                     "SUM(CASE WHEN impact_score >= 0.66 THEN 1 ELSE 0 END) AS high_events "
+                     f"FROM silver_reports WHERE {where} GROUP BY has_goal, large_spend ORDER BY has_goal, large_spend")
+        return CompiledQuery(item["id"], group_sql,
+                             f"SELECT COUNT(DISTINCT user_id) FROM silver_reports WHERE {where}",
+                             parameters, None, "")
     return CompiledQuery(
         template_id=item["id"],
         rows_sql=(f"SELECT {item['bucket']} AS bucket, COUNT(DISTINCT user_id) AS cohort_count, "
                   f"COUNT(*) AS event_count FROM silver_reports WHERE {where} GROUP BY bucket ORDER BY bucket"),
         total_sql=f"SELECT COUNT(DISTINCT user_id) FROM silver_reports WHERE {where}",
-        parameters=(cutoff, *values, *(("demo-cohort-v3-%",) if dataset == "synthetic" else
-                                      ("demo-cohort-%",) if dataset == "live" else ())),
+        parameters=parameters,
         scalar_sql=(f"SELECT AVG(recovery_days) FROM silver_reports WHERE {where}" if metric == "recovery_days"
                     else f"SELECT AVG(impact_score)*100 FROM silver_reports WHERE {where}" if metric == "impact_score"
                     else None),

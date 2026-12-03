@@ -23,7 +23,7 @@ def test_synthetic_admin_cohort_is_separate_and_repeatable(tmp_path):
         trend = next((block for block in snapshot["blocks"] if block["type"] == "time_series"), None)
         assert trend is not None and len(trend["data"]) >= 2
         assert all(row["users"] >= 50 for row in trend["data"])
-    for cohort, expected in (("large_spend", 580), ("has_goal", 525), ("no_goal", 505)):
+    for cohort, expected in (("large_spend", 590), ("has_goal", 545), ("no_goal", 485)):
         plan = {"question": "Tác động mẫu", "metric": "impact_score", "cohort": cohort,
                 "period_days": 90, "comparison": None, "blocks": ["distribution", "kpi"]}
         definition = save_definition(store, "contest-admin", plan)
@@ -31,6 +31,16 @@ def test_synthetic_admin_cohort_is_separate_and_repeatable(tmp_path):
         assert snapshot["status"] == "ready"
         assert snapshot["cohort_count"] == expected
         assert all(row["users"] >= 50 for row in snapshot["blocks"][0]["data"])
+    comparison = save_definition(store, "contest-admin", {
+        "question": "Nhóm nào có tỷ lệ cao nhất?", "metric": "high_impact_rate_by_group", "cohort": "all",
+        "period_days": 90, "comparison": None, "blocks": ["cohort_bar"]})
+    compared = refresh_gold(store, comparison["id"])
+    assert compared["status"] == "ready"
+    ranked = sorted(compared["blocks"][0]["data"], key=lambda row: row["rate"], reverse=True)
+    assert len(ranked) == 4
+    assert ranked[0]["bucket"] == "goal-1-large-1"
+    assert ranked[0]["rate"] > ranked[-1]["rate"] + 8
+    assert all(row["high_users"] >= 50 and row["users"] >= 50 for row in ranked)
     set_live(store)
     live = refresh_gold(store, default_ids[0])
     assert live["status"] == "suppressed"

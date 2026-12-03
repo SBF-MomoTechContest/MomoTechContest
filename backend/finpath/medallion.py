@@ -119,10 +119,19 @@ def refresh_gold(store: SQLiteStore, definition_id: str, *, min_cohort: int = MI
             raise
         finally:
             db.set_progress_handler(None, 0)
-        counts = [row["cohort_count"] for row in rows]
-        aggregates = {"cohort_count": total, "cells": [{"count": count} for count in counts],
-                      "values": [{"bucket": row["bucket"], "users": row["cohort_count"],
-                                  "events": row["event_count"]} for row in rows]}
+        if metric == "high_impact_rate_by_group":
+            aggregates = {"cohort_count": total,
+                          "cells": [{"count": row["cohort_count"], "high_users": row["high_users"]} for row in rows],
+                          "values": [{"bucket": f"goal-{row['has_goal']}-large-{row['large_spend']}",
+                                      "users": row["cohort_count"], "events": row["event_count"],
+                                      "high_events": row["high_events"], "high_users": row["high_users"],
+                                      "rate": round(100 * row["high_events"] / row["event_count"], 1)}
+                                     for row in rows]}
+        else:
+            counts = [row["cohort_count"] for row in rows]
+            aggregates = {"cohort_count": total, "cells": [{"count": count} for count in counts],
+                          "values": [{"bucket": row["bucket"], "users": row["cohort_count"],
+                                      "events": row["event_count"]} for row in rows]}
         if scalar is not None:
             aggregates["kpi"] = {"value": round(scalar, 1), "label":
                                  "Điểm áp lực trung bình" if metric == "impact_score" else "Trung bình thời gian phục hồi ước tính"}

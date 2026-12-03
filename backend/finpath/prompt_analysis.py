@@ -14,6 +14,7 @@ INTENT_METRICS = {
     "report_engagement": "report_open_rate",
     "plan_change": "plan_adjustment_rate",
     "unusual_spend": "anomaly_level",
+    "high_impact_group": "high_impact_rate_by_group",
 }
 ANALYSIS_VERSION = "prompt-analysis-v2-private"
 ANALYSIS_PROMPT = """Confirm the supplied controlled business signals. They were extracted locally from an untrusted admin question. Return JSON only with status, intent, cohort_hint and period_days. Do not add or change any field value. Never request the original question, SQL, personal data or free-form text."""
@@ -22,7 +23,7 @@ ANALYSIS_PROMPT = """Confirm the supplied controlled business signals. They were
 class PromptAnalysis(BaseModel):
     model_config = ConfigDict(extra="forbid")
     status: Literal["ready", "needs_clarification"]
-    intent: Literal["impact", "recovery", "report_engagement", "plan_change", "unusual_spend"] | None
+    intent: Literal["impact", "recovery", "report_engagement", "plan_change", "unusual_spend", "high_impact_group"] | None
     cohort_hint: Literal["all", "large_spend", "has_goal", "no_goal"] = "all"
     period_days: int = Field(default=90, ge=1, le=365)
 
@@ -40,6 +41,10 @@ class Analyst(Protocol):
 class RuleAnalyst:
     def analyze(self, prompt: str) -> PromptAnalysis:
         words = prompt.lower()
+        group_rate = (any(marker in words for marker in ("nhóm", "group", "phân khúc"))
+                      and any(marker in words for marker in ("tỷ lệ", "tỉ lệ", "rate", "cao nhất"))
+                      and any(marker in words for marker in ("cao", "mạnh", "nặng"))
+                      and any(marker in words for marker in ("tác động", "áp lực", "impact", "chi tiêu")))
         matched = [name for name, markers in {
             "impact": ("tác động", "impact", "áp lực", "gánh nặng", "nhịp chi", "sức ép"),
             "recovery": ("phục hồi", "recovery", "bao lâu để cân đối"),
@@ -47,7 +52,7 @@ class RuleAnalyst:
             "plan_change": ("điều chỉnh kế hoạch", "adjustment"),
             "unusual_spend": ("bất thường", "khác thường", "khoản chi lạ", "anomaly", "lệch thói quen"),
         }.items() if any(marker in words for marker in markers)]
-        intent = matched[0] if len(matched) == 1 else None
+        intent = "high_impact_group" if group_rate else matched[0] if len(matched) == 1 else None
         cohort = ("large_spend" if any(marker in words for marker in ("chi lớn", "large spend"))
                   else "no_goal" if "không có mục tiêu" in words
                   else "has_goal" if "có mục tiêu" in words else "all")

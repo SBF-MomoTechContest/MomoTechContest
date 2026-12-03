@@ -3,6 +3,34 @@ import './live.css'
 const NAMES = { low: 'Thấp', medium: 'Vừa', high: 'Cao' }
 const COLORS = { low: '#58b7a1', medium: '#edb65b', high: '#e17765' }
 const number = (value) => new Intl.NumberFormat('vi-VN').format(value)
+const GROUP_NAMES = {
+  'goal-0-large-0': 'Chưa có mục tiêu · khoản chi dưới 3 triệu',
+  'goal-0-large-1': 'Chưa có mục tiêu · khoản chi từ 3 triệu',
+  'goal-1-large-0': 'Có mục tiêu · khoản chi dưới 3 triệu',
+  'goal-1-large-1': 'Có mục tiêu · khoản chi từ 3 triệu',
+}
+
+function GroupComparison({ data, rows, demo }) {
+  const ranked = [...rows].sort((a, b) => b.rate - a.rate)
+  const leader = ranked[0]
+  return <section className="dash-canvas">
+    <div className="dash-hero">
+      <div><span className="dash-overline">So sánh bốn nhóm · {data.filters?.period_days} ngày</span>
+        <h3>{data.question}</h3>
+        <p>{leader ? `${GROUP_NAMES[leader.bucket]} có tỷ lệ cao nhất: ${leader.high_events}/${leader.events} báo cáo có điểm áp lực từ 66/100.` : 'Chưa có nhóm đủ dữ liệu.'}</p>
+        <div className="dash-meta"><span>{number(data.cohort_count)} người trong phạm vi</span><span>{demo ? 'Dữ liệu mô phỏng' : 'Dữ liệu hệ thống'}</span></div>
+      </div>
+      {leader && <div className="dash-hero-number"><strong>{leader.rate}%</strong><span>tỷ lệ cao nhất trong bốn nhóm</span></div>}
+    </div>
+    <article className="dash-panel dash-group-panel"><div className="dash-panel-heading"><h4>Tỷ lệ khoản chi gây áp lực cao theo nhóm</h4><span>Điểm từ 66/100</span></div>
+      <div className="dash-group-list">{ranked.map((row) => <div className="dash-group-row" key={row.bucket}>
+        <div><b>{GROUP_NAMES[row.bucket] || row.bucket}</b><small>{number(row.high_events)} / {number(row.events)} báo cáo · {number(row.users)} người</small></div>
+        <div className="dash-group-track"><span style={{ width: `${row.rate}%` }} /></div><strong>{row.rate}%</strong>
+      </div>)}</div>
+    </article>
+    <p className="dash-footnote">{demo ? 'Dữ liệu mô phỏng để thử dashboard. ' : ''}Tỷ lệ = số báo cáo có điểm áp lực từ 66/100 chia tổng báo cáo khoản chi của từng nhóm. Một người có thể xuất hiện ở nhiều nhóm qua thời gian. Mỗi nhóm và phần mức cao đều có ít nhất 50 người.</p>
+  </section>
+}
 
 function Distribution({ rows }) {
   const total = rows.reduce((sum, row) => sum + row.events, 0)
@@ -41,6 +69,8 @@ export default function DashboardCanvas({ data }) {
     <h3>Chưa thể hiển thị số liệu</h3>
     <p>{data.status === 'suppressed' ? `Một nhóm có ít hơn ${data.minimum_cohort || 50} người. Dashboard được ẩn để bảo vệ riêng tư.` : 'Chưa có dữ liệu tổng hợp hợp lệ.'}</p>
   </div>
+  const group = data.blocks?.find((block) => block.type === 'cohort_bar' && block.metric === 'high_impact_rate_by_group')
+  if (group) return <GroupComparison data={data} rows={group.data || []} demo={demo} />
   const distribution = data.blocks?.find((block) => block.type === 'distribution')
   const kpi = data.blocks?.find((block) => block.type === 'kpi')
   const trend = data.blocks?.find((block) => block.type === 'time_series')

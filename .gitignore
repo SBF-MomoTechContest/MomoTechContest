@@ -12,6 +12,7 @@ build/
 develop-eggs/
 dist/
 .pytest-temp/
+.pytest-*/
 downloads/
 eggs/
 .eggs/

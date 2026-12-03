@@ -53,7 +53,7 @@ class ScenarioInput(BaseModel):
 class PromptInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     prompt: str = Field(min_length=5, max_length=500)
-    metric_choice: Literal["impact_score", "anomaly_level", "recovery_days"] | None = None
+    metric_choice: Literal["impact_score", "anomaly_level", "recovery_days", "high_impact_rate_by_group"] | None = None
     owner_id: str = Field(default="demo-admin", min_length=1, max_length=80)
 
 

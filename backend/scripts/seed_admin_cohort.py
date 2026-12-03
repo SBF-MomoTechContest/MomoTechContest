@@ -16,7 +16,7 @@ LEVELS = {"low": (0.16, 18), "medium": (0.49, 45), "high": (0.82, 72)}
 EXTRA_USERS = {
     "low": ((0, 5), (0, 5)),
     "medium": ((10, 35), (20, 35)),
-    "high": ((25, 70), (35, 70)),
+    "high": ((25, 50), (25, 100)),
 }
 
 
@@ -37,14 +37,14 @@ def seed(store: SQLiteStore, as_of: date, per_cell: int = 60) -> dict:
                     amount = (3_250_000 + (index * 41_000) % 1_650_000 if large_spend
                               else 420_000 + (index * 29_000) % 1_850_000)
                     inserted += publish_silver_report(
-                        store, report_id=f"demo-cohort-v3:{key}", user_id=f"demo-cohort-v3-{key}",
+                        store, report_id=f"demo-cohort-v4:{key}", user_id=f"demo-cohort-v4-{key}",
                         occurred_at=occurred_at, amount=amount,
                         recovery_days=recovery_days + variation, anomaly_level=level, has_goal=has_goal,
-                        model_version="synthetic-admin-v3", impact_score=round(score + variation / 100, 3),
+                        model_version="synthetic-admin-v4", impact_score=round(score + variation / 100, 3),
                     )
     with store._connect() as db:
         db.execute("UPDATE medallion_state SET admin_demo_mode=1 WHERE id=1")
-        total = db.execute("SELECT COUNT(*) FROM silver_reports WHERE user_id LIKE 'demo-cohort-v3-%'").fetchone()[0]
+        total = db.execute("SELECT COUNT(*) FROM silver_reports WHERE user_id LIKE 'demo-cohort-v4-%'").fetchone()[0]
     return {"inserted": inserted, "synthetic_users": total, "mode": "demo"}
 
 
