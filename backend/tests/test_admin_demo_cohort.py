@@ -18,6 +18,9 @@ def test_synthetic_admin_cohort_is_separate_and_repeatable(tmp_path):
         assert snapshot["data_origin"] == "synthetic"
         assert snapshot["cohort_count"] == 720
         assert all(row["users"] >= 50 for row in snapshot["blocks"][0]["data"])
+        trend = next((block for block in snapshot["blocks"] if block["type"] == "time_series"), None)
+        assert trend is not None and len(trend["data"]) >= 2
+        assert all(row["users"] >= 50 for row in trend["data"])
     for cohort in ("large_spend", "has_goal", "no_goal"):
         plan = {"question": "Tác động mẫu", "metric": "impact_score", "cohort": cohort,
                 "period_days": 90, "comparison": None, "blocks": ["distribution", "kpi"]}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { getSession } from '../services/authService.js'
 import './live.css'
+import DashboardCanvas from './DashboardCanvas.jsx'
 import {
   addTransaction, confirmDashboard, createGoal, dashboard, defaults, deleteGoal,
   deleteMyData, draftDashboard, evaluate, getGoal, getReport, messageOf,
@@ -166,33 +167,12 @@ export function UserSettings() {
   return <div className="col" style={{ gap: 18 }}><h2>Cài đặt</h2><div className="card"><h3>Dữ liệu cá nhân</h3><p>Tài khoản: {getSession()?.name}. Bản thi lưu giao dịch chuẩn hoá và một mục tiêu; không lưu OTP hay mật khẩu ngân hàng.</p><button className="btn s" onClick={erase}>Xoá dữ liệu của tôi</button>{message && <p role="status">{message}</p>}</div></div>
 }
 
-const BUCKET_LABELS = { low: 'Thấp', medium: 'Trung bình', high: 'Cao' }
 const METRIC_LABELS = { impact_score: 'Mức tác động', anomaly_level: 'Mức bất thường', recovery_days: 'Thời gian phục hồi' }
 const COHORT_LABELS = { all: 'tất cả người dùng', large_spend: 'khoản chi lớn', has_goal: 'người có mục tiêu', no_goal: 'người chưa có mục tiêu' }
 const BLOCK_LABELS = { distribution: 'Phân bố', kpi: 'Chỉ số tổng hợp', cohort_bar: 'So sánh nhóm', time_series: 'Theo thời gian' }
 
-function MetricRows({ rows }) {
-  const maximum = Math.max(1, ...rows.map((row) => row.users))
-  return <div className="live-metric-list">{rows.map((row) => <div className="live-metric-row" key={row.bucket}>
-    <span>{BUCKET_LABELS[row.bucket] || row.bucket}</span>
-    <div className="live-metric-track"><div style={{ width: `${Math.round(row.users / maximum * 100)}%` }} /></div>
-    <b>{row.users} người</b>
-  </div>)}</div>
-}
-
 function Snapshot({ data }) {
-  if (!data) return null
-  const demo = data.data_origin === 'synthetic'
-  if (data.status !== 'ready') return <div className="card">{demo && <p className="live-demo-note">Dữ liệu tổng hợp mẫu · không phải người dùng thật</p>}<h3>Chưa hiển thị số liệu</h3><p>{data.status === 'suppressed' ? `Nhóm nhỏ hơn ngưỡng ${data.minimum_cohort || 50} người ở ít nhất một ô.` : 'Chưa có dữ liệu tổng hợp hợp lệ.'}</p></div>
-  return <div className="col" style={{ gap: 16 }}>
-    {demo && <p className="live-demo-note">Dữ liệu tổng hợp mẫu · không phải người dùng thật</p>}
-    <p className="sm mut">{data.cohort_count} người trong phạm vi · cập nhật {when(data.built_at)}</p>
-    <div className="live-dashboard-grid">{data.blocks?.map((block, i) => <div className="card live-dashboard-block" style={{ gridColumn: `span ${data.blocks.length === 1 ? 12 : block.type === 'kpi' ? 4 : block.type === 'cohort_bar' ? 12 : Math.max(6, block.preferred_span || 8)}` }} key={i}>
-      <h3>{block.type === 'kpi' ? block.data.label : block.question}</h3>
-      <p className="sm mut">{block.type === 'kpi' ? 'Chỉ số tổng hợp' : 'Phân bố theo người dùng'}</p>
-      {block.type === 'kpi' ? <div className="num m">{block.data.value} {block.unit}</div> : <MetricRows rows={block.data || []} />}
-    </div>)}</div>
-  </div>
+  return <DashboardCanvas data={data} />
 }
 
 export function AdminOverview() {

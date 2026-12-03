@@ -60,8 +60,8 @@ def save_definition(store: SQLiteStore, owner_id: str, plan: dict, *, kind: str 
 
 def ensure_default_definitions(store: SQLiteStore) -> list[str]:
     defaults = (
-        ("default-impact-v2", "impact_score", ["distribution", "kpi"]),
-        ("default-anomaly-v1", "anomaly_level", ["distribution"]),
+        ("default-impact-v3", "impact_score", ["distribution", "kpi", "time_series"]),
+        ("default-anomaly-v2", "anomaly_level", ["distribution", "time_series"]),
     )
     with store._connect() as db:
         for definition_id, metric, blocks in defaults:
@@ -113,6 +113,7 @@ def refresh_gold(store: SQLiteStore, definition_id: str, *, min_cohort: int = MI
             scalar = (db.execute(compiled.scalar_sql, compiled.parameters).fetchone()[0]
                       if compiled.scalar_sql and total >= min_cohort and
                       all(row["cohort_count"] >= min_cohort for row in rows) else None)
+            trend_rows = db.execute(compiled.trend_sql, compiled.parameters).fetchall() if "time_series" in plan["blocks"] else []
         except sqlite3.OperationalError as exc:
             if "interrupted" in str(exc).lower():
                 raise TimeoutError("Gold query budget exceeded") from exc
@@ -126,6 +127,8 @@ def refresh_gold(store: SQLiteStore, definition_id: str, *, min_cohort: int = MI
         if scalar is not None:
             aggregates["kpi"] = {"value": round(scalar, 1), "label":
                                  "Tác động trung bình" if metric == "impact_score" else "Trung bình thời gian phục hồi ước tính"}
+        aggregates["trend"] = [{"bucket": row["bucket"], "users": row["cohort_count"], "events": row["event_count"]}
+                               for row in trend_rows if row["cohort_count"] >= min_cohort]
         payload = build_spec({**plan, "question": display_question}, aggregates, min_cohort)
         payload.update({"definition_id": definition_id, "question": display_question, "data_origin": dataset,
                         "source_revision": revision,

@@ -29,3 +29,48 @@
   .live-dashboard-block { grid-column: span 12 !important; }
   .live-metric-row { grid-template-columns: 70px minmax(50px, 1fr) auto; gap: 8px; }
 }
+
+.dash-canvas { color: #132e42; }
+.dash-hero { display:flex; justify-content:space-between; gap:28px; align-items:end; padding:32px; border-radius:20px; background:#102d41; color:#f6f8f6; }
+.dash-hero h3 { color:inherit; font-size:clamp(24px,3vw,38px); line-height:1.16; margin:12px 0; max-width:620px; }
+.dash-hero p { color:#d4e3e5; max-width:620px; margin:0 0 18px; }
+.dash-overline { color:#9bd7cc; font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; }
+.dash-meta { display:flex; flex-wrap:wrap; gap:10px; font-size:12px; color:#bfd2d6; }
+.dash-meta span { padding:6px 10px; border:1px solid #527083; border-radius:99px; }
+.dash-hero-number { text-align:right; flex:none; }
+.dash-hero-number strong { display:block; font-size:clamp(48px,7vw,86px); line-height:1; letter-spacing:-.055em; font-variant-numeric:tabular-nums; }
+.dash-hero-number span { color:#a9c7cd; font-size:13px; }
+.dash-grid { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:16px; margin-top:16px; }
+.dash-panel { min-width:0; padding:26px; border-radius:18px; background:#fff; border:1px solid #e2e9e9; }
+.dash-panel h4 { margin:0; font-size:20px; color:#153348; }
+.dash-panel-heading { display:flex; justify-content:space-between; gap:12px; align-items:baseline; }
+.dash-panel-heading span { color:#667c88; font-size:12px; }
+.dash-kpi { grid-column:span 4; background:#e7f4ef; border-color:#d5ebe3; display:flex; flex-direction:column; }
+.dash-kpi > span { font-size:12px; font-weight:700; color:#327367; text-transform:uppercase; letter-spacing:.07em; }
+.dash-kpi > strong { display:block; margin:26px 0 6px; font-size:clamp(50px,6vw,80px); line-height:1; letter-spacing:-.06em; font-variant-numeric:tabular-nums; }
+.dash-kpi strong small { font-size:27px; margin-left:5px; letter-spacing:0; }
+.dash-kpi p { margin-top:auto; color:#536d6a; font-size:13px; }
+.dash-dist { grid-column:span 8; }
+.dash-dist:first-child { grid-column:span 12; }
+.dash-distribution { display:flex; gap:30px; align-items:center; margin-top:23px; }
+.dash-donut { width:190px; height:190px; border-radius:50%; flex:none; display:grid; place-items:center; }
+.dash-donut > div { width:130px; height:130px; border-radius:50%; background:white; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+.dash-donut strong { font-size:38px; line-height:1; letter-spacing:-.05em; font-variant-numeric:tabular-nums; }
+.dash-donut span { color:#758994; font-size:12px; }
+.dash-legend { flex:1; min-width:0; display:grid; gap:13px; }
+.dash-legend > div { display:grid; grid-template-columns:10px minmax(50px,1fr) auto; gap:8px; align-items:center; }
+.dash-legend i { width:9px; height:9px; border-radius:50%; }
+.dash-legend b { font-size:20px; font-variant-numeric:tabular-nums; }
+.dash-legend small { grid-column:2 / 4; color:#718793; }
+.dash-trend-panel { grid-column:span 12; }
+.dash-trend { height:180px; display:flex; align-items:end; gap:18px; padding-top:24px; }
+.dash-trend-item { flex:1; height:100%; display:flex; flex-direction:column; align-items:center; gap:5px; min-width:0; }
+.dash-trend-item > div { flex:1; width:min(100%,76px); display:flex; align-items:end; background:#f0f4f4; border-radius:8px 8px 0 0; }
+.dash-trend-item > div span { width:100%; display:block; background:#4a8f99; border-radius:8px 8px 0 0; }
+.dash-trend-item b { font-size:12px; font-variant-numeric:tabular-nums; }
+.dash-trend-item small { color:#617986; }
+.dash-muted,.dash-footnote { color:#667c88; font-size:12px; line-height:1.5; }
+.dash-footnote { margin-top:12px; }
+.dash-empty { padding:28px; border-radius:18px; background:#f4f7f7; }
+@media (max-width:900px) { .dash-kpi,.dash-dist { grid-column:span 12; } }
+@media (max-width:620px) { .dash-hero { padding:23px; flex-direction:column; align-items:start; } .dash-hero-number { text-align:left; } .dash-panel { padding:20px; } .dash-distribution { flex-direction:column; align-items:start; } .dash-donut { align-self:center; } .dash-legend { width:100%; } }

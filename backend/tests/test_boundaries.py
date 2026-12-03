@@ -205,7 +205,7 @@ def test_dashboard_draft_confirmation_rejects_unapproved_metric():
 
 def test_dynamic_gold_snapshot_rebuilds_after_silver_change(tmp_path):
     store = SQLiteStore(str(tmp_path / "gold.db"))
-    assert ensure_default_definitions(store) == ["default-impact-v2", "default-anomaly-v1"]
+    assert ensure_default_definitions(store) == ["default-impact-v3", "default-anomaly-v2"]
     plan = {"question": "Thời gian phục hồi", "metric": "recovery_days", "cohort": "all",
             "period_days": 90, "comparison": None, "blocks": ["distribution", "kpi"]}
     definition = save_definition(store, "admin", plan)
@@ -225,7 +225,7 @@ def test_dynamic_gold_snapshot_rebuilds_after_silver_change(tmp_path):
     assert not publish_silver_report(store, report_id="r-0", user_id="u-0", occurred_at=now,
                                      amount=100, recovery_days=20, anomaly_level="low",
                                      has_goal=False, model_version="fake")
-    impact = refresh_gold(store, "default-impact-v2")
+    impact = refresh_gold(store, "default-impact-v3")
     assert impact["status"] == "ready"
     assert impact["blocks"][1]["data"]["value"] == 50.0
     assert len(refresh_registered_gold(store)) == 3

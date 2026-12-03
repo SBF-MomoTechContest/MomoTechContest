@@ -35,6 +35,7 @@ class CompiledQuery:
     total_sql: str
     parameters: tuple
     scalar_sql: str | None
+    trend_sql: str
 
 
 def compile_query(metric: str, cohort: str, period_days: int, now: datetime,
@@ -60,4 +61,7 @@ def compile_query(metric: str, cohort: str, period_days: int, now: datetime,
         scalar_sql=(f"SELECT AVG(recovery_days) FROM silver_reports WHERE {where}" if metric == "recovery_days"
                     else f"SELECT AVG(impact_score)*100 FROM silver_reports WHERE {where}" if metric == "impact_score"
                     else None),
+        trend_sql=(f"SELECT strftime('%Y-%m',occurred_at) AS bucket, COUNT(DISTINCT user_id) AS cohort_count, "
+                   f"COUNT(*) AS event_count FROM silver_reports WHERE {where} "
+                   "GROUP BY strftime('%Y-%m',occurred_at) ORDER BY bucket"),
     )

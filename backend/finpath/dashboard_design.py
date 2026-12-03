@@ -15,7 +15,7 @@ class Designer(Protocol):
 class RuleDesigner:
     def design(self, semantic: dict, allowed_blocks: list[str]) -> list[str]:
         # A cohort bar would repeat the distribution until comparison data exists.
-        return [block for block in ("distribution", "kpi", "time_series") if block in allowed_blocks][:2]
+        return [block for block in ("distribution", "kpi", "time_series") if block in allowed_blocks]
 
 
 class LLMDesigner:
