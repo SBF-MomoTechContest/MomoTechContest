@@ -1,0 +1,52 @@
+"""Semantic query compiler: fixed identifiers, bound values, Silver-only reads."""
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+
+TEMPLATE_VERSION = "v1"
+METRICS = {
+    "recovery_days": {
+        "id": "recovery_distribution_v1",
+        "bucket": "CASE WHEN recovery_days <= 30 THEN '0-30' WHEN recovery_days <= 60 THEN '31-60' ELSE '61+' END",
+        "present": "recovery_days IS NOT NULL",
+    },
+    "anomaly_level": {
+        "id": "anomaly_distribution_v1",
+        "bucket": "anomaly_level",
+        "present": "anomaly_level IS NOT NULL",
+    },
+}
+COHORTS = {
+    "all": ("1=1", ()),
+    "large_spend": ("amount >= ?", (3_000_000,)),
+    "has_goal": ("has_goal = ?", (1,)),
+    "no_goal": ("has_goal = ?", (0,)),
+}
+
+
+@dataclass(frozen=True)
+class CompiledQuery:
+    template_id: str
+    rows_sql: str
+    total_sql: str
+    parameters: tuple
+    scalar_sql: str | None
+
+
+def compile_query(metric: str, cohort: str, period_days: int, now: datetime) -> CompiledQuery:
+    if metric not in METRICS or cohort not in COHORTS or type(period_days) is not int or not 1 <= period_days <= 365:
+        raise ValueError("unsupported semantic query")
+    if now.tzinfo is None:
+        raise ValueError("timezone required")
+    item = METRICS[metric]
+    condition, values = COHORTS[cohort]
+    where = f"occurred_at >= ? AND {condition} AND {item['present']}"
+    cutoff = (now - timedelta(days=period_days)).astimezone(timezone.utc).isoformat()
+    return CompiledQuery(
+        template_id=item["id"],
+        rows_sql=(f"SELECT {item['bucket']} AS bucket, COUNT(DISTINCT user_id) AS cohort_count, "
+                  f"COUNT(*) AS event_count FROM silver_reports WHERE {where} GROUP BY bucket ORDER BY bucket"),
+        total_sql=f"SELECT COUNT(DISTINCT user_id) FROM silver_reports WHERE {where}",
+        parameters=(cutoff, *values),
+        scalar_sql=(f"SELECT AVG(recovery_days) FROM silver_reports WHERE {where}"
+                    if metric == "recovery_days" else None),
+    )

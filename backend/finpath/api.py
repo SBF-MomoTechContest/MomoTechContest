@@ -1,5 +1,7 @@
 """Demo API. Authenticated durable adapters are the next delivery milestone."""
 from datetime import datetime, timezone
+import os
+from pathlib import Path
 from typing import Literal
 from uuid import uuid4
 
@@ -7,17 +9,21 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic import ValidationError
 
-from .dashboard import CATALOG, configured_planner, build_spec, validate_plan
-from .domain import Transaction
-from .ml import GoalContext, ModelUnavailable, UnconfiguredModelClient, build_request, validated_result
-from .report_view import configured_copywriter, report_frame
+from .dashboard import configured_planner, interpret_prompt, validate_plan
+from .application import FinPathService, TransactionNotFound
+from .ml import GoalContext, ModelUnavailable, UnconfiguredModelClient
+from .report_view import configured_copywriter
+from .store import IdempotencyConflict, SQLiteStore
+from .medallion import UnsupportedGoldMetric, ensure_default_definitions, refresh_gold, save_definition
 
 app = FastAPI(title="FinPath API", version="0.1.0")
-_transactions: dict[str, list[Transaction]] = {}
-_keys: dict[tuple[str, str], tuple[str, tuple]] = {}
-_drafts: dict[str, dict] = {}
-_goals: dict[str, GoalContext] = {}
+store = SQLiteStore(os.getenv("FINPATH_DB_PATH", str(Path(__file__).resolve().parent.parent / "data" / "finpath.db")))
+ensure_default_definitions(store)
 model_client = UnconfiguredModelClient()
+
+
+def service() -> FinPathService:
+    return FinPathService(store, model_client, configured_copywriter())
 
 
 class TransactionInput(BaseModel):
@@ -40,11 +46,13 @@ class ScenarioInput(BaseModel):
 
 class PromptInput(BaseModel):
     prompt: str = Field(min_length=5, max_length=500)
+    owner_id: str = Field(default="demo-admin", min_length=1, max_length=80)
 
 
 class ConfirmInput(BaseModel):
     draft_id: str
     plan: dict
+    owner_id: str = Field(default="demo-admin", min_length=1, max_length=80)
 
 
 def aware(value: datetime) -> datetime:
@@ -55,18 +63,13 @@ def aware(value: datetime) -> datetime:
 
 @app.post("/v1/demo/users/{user_id}/transactions")
 def ingest(user_id: str, data: TransactionInput):
-    key = (user_id, data.idempotency_key)
     occurred_at = aware(data.occurred_at)
-    fingerprint = (data.amount, data.direction, occurred_at, data.source, data.parse_confidence)
-    if key in _keys:
-        existing_id, existing_fingerprint = _keys[key]
-        if fingerprint != existing_fingerprint:
-            raise HTTPException(409, "idempotency key reused with different transaction")
-        return {"id": existing_id, "duplicate": True}
-    tx = Transaction(str(uuid4()), user_id, data.amount, data.direction, occurred_at, data.source, data.parse_confidence)
-    _transactions.setdefault(user_id, []).append(tx)
-    _keys[key] = (tx.id, fingerprint)
-    return {"id": tx.id, "duplicate": False}
+    try:
+        tx_id, duplicate = service().ingest(user_id, data.amount, data.direction, occurred_at,
+                                           data.source, data.parse_confidence, data.idempotency_key)
+    except IdempotencyConflict as exc:
+        raise HTTPException(409, str(exc)) from exc
+    return {"id": tx_id, "duplicate": duplicate}
 
 
 @app.get("/v1/demo/users/{user_id}/transactions")
@@ -74,41 +77,39 @@ def transaction_history(user_id: str):
     return [{"id": tx.id, "amount": tx.amount, "direction": tx.direction,
              "occurred_at": tx.occurred_at.isoformat(), "source": tx.source,
              "parse_confidence": tx.parse_confidence}
-            for tx in sorted(_transactions.get(user_id, []), key=lambda tx: tx.occurred_at, reverse=True)]
+            for tx in store.transactions(user_id)]
 
 
 @app.put("/v1/demo/users/{user_id}/goal")
 def save_goal(user_id: str, goal: GoalContext):
-    _goals[user_id] = goal
+    store.save_goal(user_id, goal)
     return goal
 
 
 @app.get("/v1/demo/users/{user_id}/goal")
 def get_goal(user_id: str):
-    if user_id not in _goals:
+    goal = store.goal(user_id)
+    if goal is None:
         raise HTTPException(404, "goal not found")
-    return _goals[user_id]
+    return goal
 
 
 @app.get("/v1/demo/users/{user_id}/transactions/{transaction_id}/report")
 def actual_report(user_id: str, transaction_id: str, tone: Literal["neutral", "warm", "concise"] = "neutral"):
-    history = _transactions.get(user_id, [])
-    tx = next((t for t in history if t.id == transaction_id), None)
-    if tx is None:
-        raise HTTPException(404, "transaction not found")
-    return analyze(build_request(history, tx, "actual", _goals.get(user_id)), tone)
+    try:
+        return service().actual_report(user_id, transaction_id, tone)
+    except TransactionNotFound as exc:
+        raise HTTPException(404, "transaction not found") from exc
+    except ModelUnavailable as exc:
+        raise HTTPException(503, "ML model adapter unavailable") from exc
+    except (ValueError, ValidationError) as exc:
+        raise HTTPException(502, "ML model response failed contract validation") from exc
 
 
 @app.post("/v1/demo/users/{user_id}/scenarios/evaluate")
 def scenario(user_id: str, data: ScenarioInput, tone: Literal["neutral", "warm", "concise"] = "neutral"):
-    tx = Transaction(str(uuid4()), user_id, data.amount, data.direction, aware(data.occurred_at), "hypothetical", 1.0)
-    return analyze(build_request(_transactions.get(user_id, []), tx, "hypothetical", data.goal or _goals.get(user_id)), tone)
-
-
-def analyze(request, tone: Literal["neutral", "warm", "concise"]):
     try:
-        result = validated_result(request, model_client)
-        return report_frame(request, result, configured_copywriter(), tone)
+        return service().hypothetical_report(user_id, data.amount, data.direction, aware(data.occurred_at), data.goal, tone)
     except ModelUnavailable as exc:
         raise HTTPException(503, "ML model adapter unavailable") from exc
     except (ValueError, ValidationError) as exc:
@@ -118,25 +119,50 @@ def analyze(request, tone: Literal["neutral", "warm", "concise"]):
 @app.post("/v1/demo/admin/dashboard/drafts")
 def draft(data: PromptInput):
     try:
-        plan = configured_planner().plan(data.prompt, CATALOG)
-    except (ValueError, KeyError, TimeoutError) as exc:
+        result = interpret_prompt(data.prompt, configured_planner())
+    except (ValueError, KeyError) as exc:
         raise HTTPException(422, "dashboard plan could not be validated") from exc
-    if plan["status"] != "draft":
-        return plan
+    except (TimeoutError, OSError) as exc:
+        raise HTTPException(503, "dashboard planner unavailable") from exc
+    if result["status"] != "draft":
+        return result
     draft_id = str(uuid4())
-    _drafts[draft_id] = plan
-    return {"draft_id": draft_id, **plan}
+    store.save_draft(draft_id, data.owner_id, result["plan"])
+    return {"draft_id": draft_id, "status": "draft", **result["plan"],
+            "interpretation": result["interpretation"], "prompt_version": result["prompt_version"],
+            "knowledge_version": result["knowledge_version"]}
 
 
 @app.post("/v1/demo/admin/dashboard/confirm")
 def confirm(data: ConfirmInput):
-    if data.draft_id not in _drafts:
+    if store.draft(data.draft_id, data.owner_id) is None:
         raise HTTPException(404, "draft not found")
     try:
         plan = validate_plan(data.plan)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
-    # No aggregate adapter is wired yet. A real query must use a catalog template,
-    # parameter binding, timeout and per-cell suppression before this can return data.
-    return {"status": "awaiting_aggregate_adapter", "validated_plan": plan,
-            "layout_preview": build_spec(plan, {"cohort_count": 0})}
+    try:
+        definition = save_definition(store, data.owner_id, plan)
+        snapshot = refresh_gold(store, definition["id"])
+    except UnsupportedGoldMetric as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except TimeoutError as exc:
+        raise HTTPException(503, "Gold refresh timed out") from exc
+    return {"definition": definition, "snapshot": snapshot}
+
+
+@app.get("/v1/demo/admin/dashboard/{definition_id}")
+def saved_dashboard(definition_id: str, owner_id: str = "demo-admin"):
+    with store._connect() as db:
+        row = db.execute("SELECT owner_id FROM gold_definitions WHERE id=?", (definition_id,)).fetchone()
+    if row is None or row["owner_id"] != owner_id:
+        raise HTTPException(404, "dashboard not found")
+    try:
+        return refresh_gold(store, definition_id)
+    except TimeoutError as exc:
+        raise HTTPException(503, "Gold refresh timed out") from exc
+
+
+@app.get("/v1/demo/admin/dashboards/default")
+def default_dashboards():
+    return [refresh_gold(store, definition_id) for definition_id in ensure_default_definitions(store)]

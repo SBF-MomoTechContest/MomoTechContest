@@ -26,7 +26,9 @@ from .data import load_user_transactions
 from .features import add_event_features
 
 
-TYPE_COLUMNS = ["type_Deposit", "type_Payment", "type_Transfer", "type_Withdrawal"]
+# The production request only guarantees direction.  The legacy COFINFAD
+# transaction type must therefore not be part of the model contract.
+TYPE_COLUMNS = ["type_in", "type_out"]
 NUMERIC_FEATURES = [
     "history_count",
     "type_history_count",
@@ -41,7 +43,24 @@ NUMERIC_FEATURES = [
     "prior_type_mean",
     "prior_type_std",
 ]
-FEATURE_COLUMNS = NUMERIC_FEATURES + TYPE_COLUMNS
+BASE_FEATURE_COLUMNS = NUMERIC_FEATURES + TYPE_COLUMNS
+RECENT_FEATURES = [
+    "log_history_count",
+    "type_frequency_prior",
+    "prior_user_median",
+    "prior_type_q90",
+    "recent_user_mean_5",
+    "recent_user_std_5",
+    "recent_user_max_5",
+    "recent_user_mean_10",
+    "recent_user_std_10",
+    "recent_user_max_10",
+    "recent_type_mean_5",
+    "recent_type_std_5",
+    "recent_gap_mean_5",
+]
+ENHANCED_FEATURE_COLUMNS = BASE_FEATURE_COLUMNS + RECENT_FEATURES
+FEATURE_COLUMNS = BASE_FEATURE_COLUMNS
 
 
 @dataclass(frozen=True)
@@ -62,9 +81,24 @@ def _prior_expanding(series: pd.Series, statistic: str) -> pd.Series:
     raise ValueError(f"Unsupported statistic: {statistic}")
 
 
+def _prior_rolling(series: pd.Series, window: int, statistic: str) -> pd.Series:
+    prior = series.shift(1).rolling(window=window, min_periods=2)
+    if statistic == "mean":
+        return prior.mean()
+    if statistic == "std":
+        return prior.std()
+    if statistic == "max":
+        return prior.max()
+    raise ValueError(f"Unsupported rolling statistic: {statistic}")
+
+
 def build_anomaly_frame(transactions: pd.DataFrame, min_history: int = 20) -> pd.DataFrame:
     """Build features using only information available before the current event."""
     frame = add_event_features(transactions)
+    frame = frame.loc[frame["direction"].isin(["in", "out"])].copy()
+    # Reuse the contextual-statistic implementation with direction as its only
+    # category.  This makes train-time data match the runtime API contract.
+    frame["type"] = frame["direction"].astype("string")
     frame["history_count"] = frame.groupby("customer_id", sort=False).cumcount()
     frame["type_history_count"] = frame.groupby(
         ["customer_id", "type"], sort=False
@@ -74,6 +108,9 @@ def build_anomaly_frame(transactions: pd.DataFrame, min_history: int = 20) -> pd
     frame["prior_user_mean"] = by_user.transform(lambda values: _prior_expanding(values, "mean"))
     frame["prior_user_std"] = by_user.transform(lambda values: _prior_expanding(values, "std"))
     frame["prior_user_q95"] = by_user.transform(lambda values: _prior_expanding(values, "q95"))
+    frame["prior_user_median"] = by_user.transform(
+        lambda values: values.shift(1).expanding(min_periods=2).median()
+    )
 
     by_user_type = frame.groupby(["customer_id", "type"], sort=False)["log_amount"]
     frame["prior_type_mean"] = by_user_type.transform(
@@ -82,10 +119,37 @@ def build_anomaly_frame(transactions: pd.DataFrame, min_history: int = 20) -> pd
     frame["prior_type_std"] = by_user_type.transform(
         lambda values: _prior_expanding(values, "std")
     )
+    frame["prior_type_q90"] = by_user_type.transform(
+        lambda values: values.shift(1).expanding(min_periods=2).quantile(0.90)
+    )
+
+    frame["log_history_count"] = np.log1p(frame["history_count"])
+    frame["type_frequency_prior"] = frame["type_history_count"] / frame[
+        "history_count"
+    ].clip(lower=1)
+    for window in (5, 10):
+        frame[f"recent_user_mean_{window}"] = by_user.transform(
+            lambda values, size=window: _prior_rolling(values, size, "mean")
+        )
+        frame[f"recent_user_std_{window}"] = by_user.transform(
+            lambda values, size=window: _prior_rolling(values, size, "std")
+        )
+        frame[f"recent_user_max_{window}"] = by_user.transform(
+            lambda values, size=window: _prior_rolling(values, size, "max")
+        )
+    frame["recent_type_mean_5"] = by_user_type.transform(
+        lambda values: _prior_rolling(values, 5, "mean")
+    )
+    frame["recent_type_std_5"] = by_user_type.transform(
+        lambda values: _prior_rolling(values, 5, "std")
+    )
 
     frame["log_days_since_previous"] = np.log1p(
         frame["days_since_previous"].clip(lower=0)
     )
+    frame["recent_gap_mean_5"] = frame.groupby("customer_id", sort=False)[
+        "days_since_previous"
+    ].transform(lambda values: _prior_rolling(values, 5, "mean"))
     frame["dow_sin"] = np.sin(2 * np.pi * frame["day_of_week"] / 7)
     frame["dow_cos"] = np.cos(2 * np.pi * frame["day_of_week"] / 7)
     frame["dom_sin"] = np.sin(2 * np.pi * (frame["day_of_month"] - 1) / 31)
@@ -142,7 +206,7 @@ def _synthetic_detection_metrics(
     test: pd.DataFrame,
     predicted_q95: np.ndarray,
 ) -> dict[str, Any]:
-    outflow = test["type"].isin(["Payment", "Withdrawal"]).to_numpy()
+    outflow = test["type"].eq("out").to_numpy()
     eligible = outflow & test["prior_user_q95"].notna().to_numpy()
     actual = test["log_amount"].to_numpy()
     baseline_q95 = test["prior_user_q95"].to_numpy()
@@ -352,6 +416,8 @@ def run_anomaly_experiment(
 
     metrics: dict[str, Any] = {
         "dataset": "luisdavidtrejosrojas/cofinfad",
+        "contract": "direction_only",
+        "unknown_direction_excluded": True,
         "users": len(customer_ids),
         "rows": {name: len(part) for name, part in splits.items()},
         "split": {

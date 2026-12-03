@@ -11,7 +11,16 @@ def add_event_features(transactions: pd.DataFrame) -> pd.DataFrame:
     frame = transactions.copy()
     frame["date"] = pd.to_datetime(frame["date"], errors="raise")
     frame = frame.sort_values(["customer_id", "date"], kind="stable").reset_index(drop=True)
-    frame["direction"] = frame["type"].map(TYPE_TO_DIRECTION).fillna("unknown")
+    if "direction" not in frame:
+        if "type" not in frame:
+            raise ValueError("Transactions require either direction or type")
+        frame["direction"] = frame["type"].map(TYPE_TO_DIRECTION).fillna("unknown")
+    else:
+        frame["direction"] = frame["direction"].astype("string").fillna("unknown")
+    if "type" not in frame:
+        # Keep the historical feature builder usable for the production API,
+        # whose contract intentionally exposes direction but not merchant type.
+        frame["type"] = frame["direction"]
     frame["log_amount"] = np.log1p(frame["amount"].clip(lower=0))
     frame["days_since_previous"] = frame.groupby("customer_id")["date"].diff().dt.days
     frame["day_of_week"] = frame["date"].dt.dayofweek
