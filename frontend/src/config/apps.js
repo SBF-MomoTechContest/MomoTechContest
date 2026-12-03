@@ -10,7 +10,7 @@ export const APPS = {
     label: 'User',
     base: '/user',
     brandSmall: null,
-    tagline: 'Hiểu hôm nay. Vững ngày mai.',
+    tagline: 'Super Best Friend · Simply Better Finance',
     avatar: 'AN',
     topRight: 'Chuông thông báo',
     footer: null,

@@ -1,13 +1,50 @@
-// Chuyển từ SBF_Admin_Desktop_Lowfi.html (mục a5) — A5 · Danh sách Dashboard.
-// Dữ liệu hiện đang để cứng trong giao diện (đúng như wireframe). Khi nối BE, thay bằng dữ liệu từ src/services.
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import useUserData from '../../hooks/useUserData.js'
+import { filterChips, relTime } from '../../mocks/dashboardMock.js'
+import { getSession } from '../../services/authService.js'
+
+// Danh sách Dashboard của cả nhóm: dashboard của bạn và những dashboard người khác đã chia sẻ.
+// Mở, đổi tên (chỉ của bạn), tạo bản sao (của bất kỳ ai).
+const DAY = 864e5
+
 export default function DashboardList() {
+  const navigate = useNavigate()
+  const [dashboards] = useUserData('dashboards')
+  const [q, setQ] = useState('')
+  const [owner, setOwner] = useState('all')
+  const [when, setWhen] = useState('all')
+  const [now] = useState(() => Date.now())
+  const me = getSession()?.identifier
+
+  const rows = dashboards
+    .filter((d) => d.saved && (d.owner_id === me || d.shared))
+    .filter((d) => (owner === 'all' ? true : owner === 'mine' ? d.owner_id === me : d.owner_id !== me))
+    .filter((d) => when === 'all' || now - new Date(d.updated_at) <= Number(when) * DAY)
+    .filter((d) => `${d.name} ${d.owner_name}`.toLowerCase().includes(q.trim().toLowerCase()))
+    .sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at))
+
   return (
     <>
       <h2>Danh sách Dashboard</h2>
       <div className="rs">
-        <div className="in" style={{ width: '360px', color: 'var(--mut)' }}>Tìm theo tên hoặc chủ sở hữu</div>
-        <div className="in" style={{ width: '200px' }}>Chủ sở hữu: Tất cả ▾</div>
-        <div className="in" style={{ width: '200px' }}>Chỉnh sửa: Mọi lúc ▾</div>
+        <div className="in" style={{ width: '360px' }}>
+          <input placeholder="Tìm theo tên hoặc chủ sở hữu" aria-label="Tìm theo tên hoặc chủ sở hữu" value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+        <div className="in" style={{ width: '220px' }}>
+          <select aria-label="Chủ sở hữu" value={owner} onChange={(e) => setOwner(e.target.value)}>
+            <option value="all">Chủ sở hữu: Tất cả</option>
+            <option value="mine">Chủ sở hữu: Của tôi</option>
+            <option value="others">Chủ sở hữu: Người khác</option>
+          </select>
+        </div>
+        <div className="in" style={{ width: '220px' }}>
+          <select aria-label="Chỉnh sửa" value={when} onChange={(e) => setWhen(e.target.value)}>
+            <option value="all">Chỉnh sửa: Mọi lúc</option>
+            <option value="7">Chỉnh sửa: 7 ngày qua</option>
+            <option value="30">Chỉnh sửa: 30 ngày qua</option>
+          </select>
+        </div>
       </div>
       <div className="card" style={{ padding: '8px 16px' }}>
         <table className="tbl">
@@ -21,88 +58,28 @@ export default function DashboardList() {
             </tr>
           </thead>
           <tbody>
-            <tr>
-              <td>
-                <b>Thời gian phục hồi sau khoản chi lớn</b>
-              </td>
-              <td>Admin A (bạn)</td>
-              <td>Hôm nay 09:10</td>
-              <td>
-                <span className="chip">90 ngày</span>
-                {' '}
-                <span className="chip">Khoản chi lớn</span>
-              </td>
-              <td className="rs">
-                <span className="btn sm2">Mở</span>
-                <span className="btn t sm2">Đổi tên</span>
-                <span className="btn s sm2">Tạo bản sao</span>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <b>Tỷ lệ gặp độ trễ theo nhóm thu nhập</b>
-              </td>
-              <td>Admin A (bạn)</td>
-              <td>Hôm qua 16:40</td>
-              <td>
-                <span className="chip">30 ngày</span>
-                {' '}
-                <span className="chip">Có mục tiêu</span>
-              </td>
-              <td className="rs">
-                <span className="btn sm2">Mở</span>
-                <span className="btn t sm2">Đổi tên</span>
-                <span className="btn s sm2">Tạo bản sao</span>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <b>Hiệu quả của gợi ý điều chỉnh</b>
-              </td>
-              <td>Admin B</td>
-              <td>09/05 14:20</td>
-              <td>
-                <span className="chip">60 ngày</span>
-              </td>
-              <td className="rs">
-                <span className="btn sm2">Mở</span>
-                <span className="btn s sm2">Tạo bản sao</span>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <b>Người dùng mới theo tuần</b>
-              </td>
-              <td>Admin C</td>
-              <td>08/05 11:05</td>
-              <td>
-                <span className="chip">12 tuần</span>
-              </td>
-              <td className="rs">
-                <span className="btn sm2">Mở</span>
-                <span className="btn s sm2">Tạo bản sao</span>
-              </td>
-            </tr>
-            <tr>
-              <td>
-                <b>So sánh người có và không có mục tiêu</b>
-              </td>
-              <td>Admin B</td>
-              <td>04/05 17:30</td>
-              <td>
-                <span className="chip">90 ngày</span>
-                {' '}
-                <span className="chip">Có mục tiêu</span>
-              </td>
-              <td className="rs">
-                <span className="btn sm2">Mở</span>
-                <span className="btn s sm2">Tạo bản sao</span>
-              </td>
-            </tr>
+            {rows.map((d) => {
+              const mine = d.owner_id === me
+              return (
+                <tr key={d.id}>
+                  <td><b>{d.name}</b></td>
+                  <td>{mine ? `${d.owner_name} (bạn)` : d.owner_name}</td>
+                  <td>{relTime(d.updated_at)}</td>
+                  <td>{filterChips(d).map((c) => <span className="chip" key={c} style={{ marginRight: 6 }}>{c}</span>)}</td>
+                  <td className="rs">
+                    <button type="button" className="btn sm2" onClick={() => navigate(`/admin/tao-dashboard/ket-qua?d=${d.id}`)}>Mở</button>
+                    {mine && <button type="button" className="btn t sm2" onClick={() => navigate(`/admin/tinh-huong/a5b?m=1&d=${d.id}`)}>Đổi tên</button>}
+                    <button type="button" className="btn s sm2" onClick={() => navigate(`/admin/tinh-huong/a5b?m=2&d=${d.id}`)}>Tạo bản sao</button>
+                  </td>
+                </tr>
+              )
+            })}
+            {!rows.length && (
+              <tr><td colSpan={5} style={{ textAlign: 'center', padding: 24 }} className="mut">Không có dashboard nào phù hợp với bộ lọc của bạn.</td></tr>
+            )}
           </tbody>
         </table>
       </div>
-      <div className="ctx dsg">Dashboard của người khác: mở và tạo bản sao được; "Đổi tên" chỉ hiện với chủ sở hữu.</div>
     </>
   )
 }

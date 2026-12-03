@@ -5,6 +5,7 @@ import IMG1 from '../../assets/sbf/logo.png'
 import IMG2 from '../../assets/sbf/logo.png'
 import IMG3 from '../../assets/sbf/logo.png'
 import IMG4 from '../../assets/sbf/logo-full.png'
+import { IconPresent, IconTryFirst, IconUnderstand } from '../../components/Icons.jsx'
 
 export default function Landing() {
   return (
@@ -26,7 +27,7 @@ export default function Landing() {
           </div>
           <div className="bd">
             <Link className="btn s" to="/dang-nhap">Đăng nhập</Link>
-            <Link className="btn" to="/dang-nhap">Bắt đầu</Link>
+            <Link className="btn" to="/dang-ky">Bắt đầu</Link>
           </div>
         </div>
         <div className="hero">
@@ -35,7 +36,7 @@ export default function Landing() {
             <h1>Chuyện tiền bạc, có bạn cùng lo.</h1>
             <p className="lead">SBF là người bạn thân giúp bạn hiểu mỗi khoản chi ảnh hưởng thế nào đến mục tiêu của mình. Mọi nơi, mọi lúc bạn cần.</p>
             <div className="rs">
-              <Link className="btn lg" to="/dang-nhap">Bắt đầu cùng SBF</Link>
+              <Link className="btn lg" to="/dang-ky">Bắt đầu cùng SBF</Link>
               <a className="btn s lg" href="#how">Xem cách hoạt động</a>
             </div>
             <div className="trust">
@@ -88,17 +89,17 @@ export default function Landing() {
           </div>
           <div className="g g3" style={{ marginTop: '40px' }}>
             <div className="card val col">
-              <div className="ph ic2">icon</div>
+              <div className="ic2 icwrap"><IconUnderstand /></div>
               <h3>Hiểu từng khoản chi</h3>
               <p className="mut">SBF đọc thông báo giao dịch mà bạn cho phép, rồi cho bạn biết khoản nào khác thường và vì sao.</p>
             </div>
             <div className="card val col">
-              <div className="ph ic2">icon</div>
+              <div className="ic2 icwrap"><IconTryFirst /></div>
               <h3>Thử trước khi quyết định</h3>
               <p className="mut">Nhập một khoản chi hoặc thu dự kiến, SBF cho bạn thấy kế hoạch thay đổi thế nào trước khi bạn chi thật.</p>
             </div>
             <div className="card val col">
-              <div className="ph ic2">icon</div>
+              <div className="ic2 icwrap"><IconPresent /></div>
               <h3>Có mặt khi bạn cần</h3>
               <p className="mut">SBF chỉ nhắc khi thật sự đáng chú ý, kèm vài gợi ý nhẹ nhàng để bạn điều chỉnh. Còn lại, SBF lặng lẽ ở bên.</p>
             </div>
@@ -127,7 +128,7 @@ export default function Landing() {
             </div>
           </div>
           <div style={{ textAlign: 'center', marginTop: '40px' }}>
-            <Link className="btn lg" to="/dang-nhap">Bắt đầu cùng SBF</Link>
+            <Link className="btn lg" to="/dang-ky">Bắt đầu cùng SBF</Link>
           </div>
         </div>
         <div className="sec" id="privacy">
@@ -204,7 +205,7 @@ export default function Landing() {
             <h2>Sẵn sàng có bạn cùng lo chuyện tiền bạc?</h2>
             <p>Bắt đầu cùng SBF và để chú mèo ngồi cạnh bạn.</p>
           </div>
-          <Link className="btn cream lg" to="/dang-nhap">Bắt đầu cùng SBF</Link>
+          <Link className="btn cream lg" to="/dang-ky">Bắt đầu cùng SBF</Link>
         </div>
         <div className="ft">
           <div className="cols">

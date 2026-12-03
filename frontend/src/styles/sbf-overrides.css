@@ -43,11 +43,7 @@ html {
   inset: 72px 0 0 0;
   z-index: 50;
 }
-/* Trang có 2 hộp thoại: chỉ hiện hộp thoại được chọn bằng ?m=1 hoặc ?m=2 */
-.m-1 .ov .modal:nth-of-type(2),
-.m-2 .ov .modal:nth-of-type(1) {
-  display: none;
-}
+/* Trang có 2 hộp thoại (?m=1 hoặc ?m=2): mỗi component tự chỉ vẽ hộp thoại được chọn, nên không cần ẩn bằng CSS. */
 
 /* Phần tử đã được nối điều hướng (xem src/config/links.js) */
 .sbf-user [data-link],
@@ -63,4 +59,268 @@ html {
 /* Thay cho hack [style*="border:2px solid #222"] của wireframe: thẻ kịch bản được chọn */
 .sbf-user .selcard {
   border: 2px solid var(--red) !important;
+}
+
+/* ===== Logo, thanh bên, avatar ===== */
+.brandmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.brandmark img {
+  display: block;
+}
+.sbf-user .side .brandrow,
+.sbf-admin .side .brandrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.sbf-user .side .brandrow img,
+.sbf-admin .side .brandrow img {
+  height: 46px;
+  width: 46px;
+  object-fit: contain;
+  background: #f7f5f0;
+  border-radius: 50%;
+  padding: 5px;
+}
+.sbf-user .side .tag {
+  line-height: 1.45;
+  margin: 12px 0 28px;
+  max-width: 190px;
+}
+
+.avwrap {
+  position: relative;
+  display: inline-flex;
+}
+.sbf-user button.av,
+.sbf-admin button.av {
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  font-size: 14px;
+}
+.avmenu {
+  position: absolute;
+  right: 0;
+  top: 50px;
+  min-width: 230px;
+  background: #fcfbf8;
+  border: 1px solid #e6e0d2;
+  border-radius: 14px;
+  box-shadow: 0 10px 28px rgba(19, 37, 63, 0.18);
+  padding: 8px;
+  z-index: 60;
+  color: #13253f;
+}
+.avmenu .avhead {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px 12px;
+  border-bottom: 1px solid #e6e0d2;
+  margin-bottom: 6px;
+  line-height: 1.4;
+}
+.avmenu .avhead span {
+  font-size: 13px;
+  color: #667085;
+}
+.avmenu .it {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  font: inherit;
+  font-size: 15px;
+  color: #13253f;
+  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+}
+.avmenu .it:hover,
+.avmenu .it:focus-visible {
+  background: #eef1f6;
+}
+.avmenu .it.out {
+  color: #7a1a16;
+  font-weight: 500;
+}
+
+/* ===== Icon trên landing ===== */
+.sbf-landing .icwrap {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: #eef1f6;
+  color: #13253f;
+  margin-bottom: 6px;
+}
+
+/* ===== Hệ thống nút: cùng chiều cao, chữ căn giữa, hàng nút căn đều ===== */
+.sbf-landing .btn,
+.sbf-user .btn,
+.sbf-admin .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.25;
+  vertical-align: middle;
+  box-sizing: border-box;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.sbf-landing .btn { min-height: 48px; }
+.sbf-landing .btn.lg { min-height: 56px; }
+.sbf-landing .nv .bd .btn { min-height: 44px; padding-top: 8px; padding-bottom: 8px; }
+.sbf-landing .nv .bd { align-items: center; }
+.sbf-landing .hero .rs { gap: 16px; }
+.sbf-landing .hero .rs .btn { min-width: 230px; }
+.sbf-landing .band .btn { flex-shrink: 0; min-width: 260px; }
+.sbf-landing .stps + div { display: flex; justify-content: center; }
+.sbf-landing form .btn.w,
+.sbf-landing .fm .btn.w { width: 100%; }
+.sbf-user .btn.sm2,
+.sbf-admin .btn.sm2 { min-height: 40px; padding-top: 6px; padding-bottom: 6px; }
+.sbf-user .rs,
+.sbf-admin .rs { align-items: center; }
+/* Hàng "tiêu đề + nút" và các dòng có nút bên phải: canh giữa theo chiều dọc */
+.sbf-user .row,
+.sbf-admin .row { align-items: center; }
+/* Nút nằm đơn lẻ trong thẻ cột: không bị kéo giãn hết chiều ngang */
+.sbf-user .card.col > .btn:not(.w),
+.sbf-admin .card.col > .btn:not(.w) { align-self: flex-start; }
+
+/* ===== Gợi ý tài khoản demo, nút dạng liên kết ===== */
+.sbf-landing .note.demo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.linkbtn {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: #13253f;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0;
+}
+.sbf-landing .chk i {
+  flex-shrink: 0;
+}
+
+/* ===== Thành phần tương tác: nút, chip, thanh chọn, ô nhập thật ===== */
+.sbf-user button.chip,
+.sbf-user button.opt,
+.sbf-admin button.chip,
+.sbf-landing button.chip {
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  text-align: left;
+}
+.sbf-user button.opt {
+  width: 100%;
+  font-size: 16px;
+}
+.sbf-user .seg button,
+.sbf-admin .seg button {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  text-align: center;
+  padding: 6px 10px;
+  border-radius: 5px;
+  white-space: nowrap;
+  cursor: pointer;
+  color: inherit;
+}
+.sbf-user .seg button.on,
+.sbf-admin .seg button.on {
+  background: #13253f;
+  color: #f7f5f0;
+}
+.sbf-user .in input,
+.sbf-user .in select,
+.sbf-user .in textarea,
+.sbf-admin .in input,
+.sbf-admin .in select,
+.sbf-admin .in textarea {
+  border: 0;
+  outline: 0;
+  flex: 1;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  min-width: 0;
+  width: 100%;
+}
+.sbf-user .in:focus-within,
+.sbf-admin .in:focus-within {
+  border: 2px solid #13253f;
+  padding: 11px 13px;
+}
+.sbf-user button.btn,
+.sbf-admin button.btn {
+  font-family: inherit;
+  cursor: pointer;
+}
+.sbf-user button.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.sbf-user .tg,
+.sbf-admin .tg {
+  cursor: pointer;
+  border: 0;
+  padding: 0;
+}
+.sbf-user .toastbar {
+  position: fixed;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  background: #13253f;
+  color: #f7f5f0;
+  padding: 12px 22px;
+  border-radius: 10px;
+  z-index: 80;
+  font-size: 14px;
+  box-shadow: 0 6px 20px rgba(19, 37, 63, 0.3);
+}
+
+/* ===== Admin: ô chọn dạng "phần gạch chân", ô nhập thật ===== */
+.sbf-admin select,
+.sbf-admin textarea {
+  font: inherit;
+  color: inherit;
+}
+.sbf-admin .in select {
+  appearance: auto;
+  cursor: pointer;
+}
+.sbf-admin .in textarea {
+  resize: vertical;
+}
+.sbf-admin button.card {
+  font: inherit;
+  color: inherit;
+  text-align: center;
+}
+.sbf-admin .modal-over .fade {
+  display: none;
 }
